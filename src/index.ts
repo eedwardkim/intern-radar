@@ -84,6 +84,8 @@ async function main(): Promise<void> {
   if (fresh.length > 0 && !DRY_RUN) {
     if (!WEBHOOK) throw new Error("SLACK_WEBHOOK_URL is not set");
     await postToSlack(WEBHOOK, fresh);
+  } else if (fresh.length === 0 && !DRY_RUN && WEBHOOK) {
+    await postText(WEBHOOK, `didn't find anything new (${jobs.length} postings checked across ${sources.length - failures.length} boards)`);
   }
   if (!DRY_RUN && WEBHOOK && failures.length > 0 && failures.length >= sources.length / 2) {
     await postText(WEBHOOK, `intern-radar: ${failures.length}/${sources.length} sources failed this run:\n${failures.join("\n")}`);
