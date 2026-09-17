@@ -1,0 +1,36 @@
+# intern-radar
+
+Polls ~330 employer career systems directly (Greenhouse, Lever, Ashby, Workday, Eightfold, plus
+Apple/Google/Meta/Amazon/TikTok/Netflix) for Spring/Summer APM / APMM / PMM / GTM / growth
+internships and posts new ones to Slack the moment they appear. Community lists (SimplifyJobs,
+Jobright) are included only as a safety net.
+
+## Run
+
+```sh
+pnpm install
+DRY_RUN=1 VERBOSE=1 pnpm scan   # fetch + classify, print matches, don't post or save state
+SLACK_WEBHOOK_URL=... pnpm scan  # real run
+pnpm test && pnpm typecheck
+```
+
+Env: `SLACK_WEBHOOK_URL`, `DRY_RUN=1`, `VERBOSE=1`, `ALLOW_NON_US=1`, `COLD_START_HOURS` (default 72),
+`STATE_PATH` (default `state/seen.json`).
+
+## Schedule
+
+`.github/workflows/scan.yml` runs every 45 minutes on GitHub Actions (private-repo free tier) and
+commits `state/seen.json` back so nothing is alerted twice. Set the `SLACK_WEBHOOK_URL` repository
+secret. Trigger manually from the Actions tab (with `dry_run` to preview).
+
+## Adding companies
+
+Edit `src/companies.ts`. `scripts/probe.mts` and `scripts/probe-workday.mts` check which candidate
+board slugs / Workday tenants actually respond.
+
+## Filtering (`src/filter.ts`)
+
+Title-first. Core = product marketing / product management / GTM / growth. Adjacent = marketing,
+brand, comms, bizdev, strategy & ops, rev ops, community, product ops, MBA. Rejects UGC / creator /
+ambassador / social-media-only / unpaid / SDR / engineering / quant / design roles, Fall/Winter
+terms, stale cycles, and non-US locations.

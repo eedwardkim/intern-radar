@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { classify, targetYear } from "./filter.js";
+import type { RawJob } from "./types.js";
+
+const NOW = new Date("2026-09-17T00:00:00Z");
+
+function job(title: string, extra: Partial<RawJob> = {}): RawJob {
+  return { id: "1", source: "test", company: "Acme", title, url: "https://x", ...extra };
+}
+
+function verdict(title: string, extra: Partial<RawJob> = {}) {
+  return classify(job(title, extra), { now: NOW });
+}
+
+describe("targetYear", () => {
+  it("rolls over to next year after June", () => {
+    expect(targetYear(new Date("2026-09-01"))).toBe(2027);
+    expect(targetYear(new Date("2027-02-01"))).toBe(2027);
+    expect(targetYear(new Date("2027-07-01"))).toBe(2028);
+  });
+});
+
+describe("classify", () => {
+  it("accepts core roles", () => {
+    for (const t of [
+      "Associate Product Manager (APM) Intern - Summer 2027",
+      "Product Marketing Intern",
+      "APMM Intern",
+      "Go-To-Market Intern, Summer 2027",
+      "Growth Marketing Intern (Summer 2027)",
+      "Product Management MBA Intern, Data Center GPU - Summer 2027",
+    ]) {
+      const v = verdict(t);
+      expect(v.ok, t).toBe(true);
+      if (v.ok) expect(v.job.tier).toBe("core");
+    }
+  });
+
+  it("accepts adjacent roles as adjacent", () => {
+    for (const t of ["Marketing Intern", "Brand Intern (Summer 2027)", "Business Development Intern", "Strategy & Operations Intern"]) {
+      const v = verdict(t);
+      expect(v.ok, t).toBe(true);
+      if (v.ok) expect(v.job.tier).toBe("adjacent");
+    }
+  });
+
+  it("rejects non-internships", () => {
+    expect(verdict("Product Marketing Manager")).toEqual({ ok: false, why: "not an internship" });
+    expect(verdict("Senior Manager, International Marketing").ok).toBe(false);
+  });
+
+  it("rejects UGC / creator / ambassador bait", () => {
+    for (const t of [
+      "UGC Marketing Intern",
+      "Content Creator Intern (TikTok)",
+      "Brand Ambassador Internship",
+      "Marketing Intern - Unpaid",
+      "Social Media Intern",
+      "Influencer Marketing Intern",
+    ]) {
+      expect(verdict(t).ok, t).toBe(false);
+    }
+  });
+
+  it("rejects technical roles that only match an adjacent keyword", () => {
+    expect(verdict("Quantitative Strategy Developer Intern").ok).toBe(false);
+    expect(verdict("Product Design Intern").ok).toBe(false);
+    expect(verdict("Unified Communications Technology Engineering Intern").ok).toBe(false);
+    expect(verdict("Data Science Intern - Strategy & Analytics").ok).toBe(false);
+  });
+
+  it("keeps core roles even with technical words in the title", () => {
+    expect(verdict("Product Management Intern - Energy Engineering").ok).toBe(true);
+    expect(verdict("Technical Product Manager Intern").ok).toBe(true);
+  });
+
+  it("rejects off-season and stale cycles", () => {
+    expect(verdict("Marketing Intern - Fall 2026")).toEqual({ ok: false, why: "fall/winter term" });
+    expect(verdict("Marketing Intern (Summer 2026)")).toEqual({ ok: false, why: "stale cycle (2026)" });
+    expect(verdict("Marketing Intern - Fall 2026 / Summer 2027").ok).toBe(true);
+    expect(verdict("Marketing Intern", { description: "Fall 2026" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { description: "Summer 2026" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { description: "Summer 2027" }).ok).toBe(true);
+  });
+
+  it("ignores prose mentions of 'fall' and years in descriptions", () => {
+    expect(verdict("Marketing Intern", { description: "Responsibilities may fall under several teams. Founded in 2015." }).ok).toBe(true);
+  });
+
+  it("filters non-US locations unless a US hint is present", () => {
+    expect(verdict("Marketing Intern", { location: "London, UK" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { location: "Bangalore, India" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { location: "London, UK | New York, NY" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "Remote" }).ok).toBe(true);
+    expect(classify(job("Marketing Intern", { location: "Toronto, Canada" }), { now: NOW, allowNonUS: true }).ok).toBe(true);
+  });
+});

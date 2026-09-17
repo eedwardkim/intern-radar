@@ -1,0 +1,23 @@
+{
+  "name": "intern-radar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Polls company career APIs and posts new APM/APMM/PMM/GTM internships to Slack within minutes of them going live.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "scan": "tsx src/index.ts",
+    "scan:dry": "DRY_RUN=1 tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "packageManager": "pnpm@12.4.1"
+}

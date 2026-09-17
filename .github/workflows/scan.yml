@@ -1,0 +1,45 @@
+name: scan
+
+on:
+  schedule:
+    - cron: "*/45 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Log matches without posting to Slack or saving state"
+        type: boolean
+        default: false
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm scan
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      - name: Persist seen-job state
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "intern-radar[bot]"
+          git config user.email "intern-radar@users.noreply.github.com"
+          git add state/seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "state: $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          git pull --rebase origin main
+          git push
