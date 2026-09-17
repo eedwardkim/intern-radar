@@ -19,7 +19,7 @@ Env: `SLACK_WEBHOOK_URL`, `DRY_RUN=1`, `VERBOSE=1`, `ALLOW_NON_US=1`, `COLD_STAR
 
 ## Schedule
 
-`.github/workflows/scan.yml` runs every 45 minutes on GitHub Actions (private-repo free tier) and
+`.github/workflows/scan.yml` runs every 90 minutes on GitHub Actions (fits the private-repo free tier; also runs on every push to main) and
 commits `state/seen.json` back so nothing is alerted twice. Set the `SLACK_WEBHOOK_URL` repository
 secret. Trigger manually from the Actions tab (with `dry_run` to preview).
 
