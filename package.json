@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Polls company career APIs and posts new APM/APMM/PMM/GTM internships to Slack within minutes of them going live.",
+  "description": "Polls company career APIs and tracks open APM/APMM/PMM/GTM internships.",
   "engines": {
     "node": ">=20"
   },

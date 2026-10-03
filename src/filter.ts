@@ -83,7 +83,8 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 
   if (!opts.allowNonUS && job.location) {
     const loc = job.location;
-    if (NON_US_RE.test(loc) && !US_HINT_RE.test(loc)) return { ok: false, why: `non-US (${loc})` };
+    if (NON_US_RE.test(loc) && !US_HINT_RE.test(loc) && !/,\s*IN(?:,|$)/.test(loc))
+      return { ok: false, why: `non-US (${loc})` };
     // Workday collapses multi-site postings to "N Locations"; the primary site is still in the URL slug.
     if (/^\d+ locations$/i.test(loc.trim())) {
       const slug = decodeURIComponent(new URL(job.url).pathname).replace(/[-_/]+/g, " ");
@@ -99,6 +100,8 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 }
 
 function matchRole(title: string): { tier: Tier; reason: string } | { reject: string } | undefined {
+  if (/\bdata scientist\b/i.test(title) && !/\bproduct manag(er|ement)\b/i.test(title))
+    return { reject: "data science" };
   for (const [re, reason] of CORE_RE) if (re.test(title)) return { tier: "core", reason };
   for (const [re, reject] of TECHNICAL_RE) if (re.test(title)) return { reject };
   for (const [re, reason] of ADJACENT_RE) if (re.test(title)) return { tier: "adjacent", reason };

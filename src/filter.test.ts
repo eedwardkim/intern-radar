@@ -67,6 +67,7 @@ describe("classify", () => {
     expect(verdict("Product Design Intern").ok).toBe(false);
     expect(verdict("Unified Communications Technology Engineering Intern").ok).toBe(false);
     expect(verdict("Data Science Intern - Strategy & Analytics").ok).toBe(false);
+    expect(verdict("Data Scientist, Product Intern, MS, Summer 2027").ok).toBe(false);
   });
 
   it("keeps core roles even with technical words in the title", () => {
@@ -92,6 +93,7 @@ describe("classify", () => {
     expect(verdict("Marketing Intern", { location: "Bangalore, India" }).ok).toBe(false);
     expect(verdict("Marketing Intern", { location: "London, UK | New York, NY" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Remote" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "Warsaw, IN" }).ok).toBe(true);
     expect(classify(job("Marketing Intern", { location: "Toronto, Canada" }), { now: NOW, allowNonUS: true }).ok).toBe(true);
   });
 });
