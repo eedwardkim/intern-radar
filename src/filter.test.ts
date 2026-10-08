@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, targetYear } from "./filter.js";
+import { isPriority } from "./priority.js";
 import type { RawJob } from "./types.js";
 
 const NOW = new Date("2026-09-17T00:00:00Z");
@@ -28,7 +29,6 @@ describe("classify", () => {
       "APMM Intern",
       "Go-To-Market Intern, Summer 2027",
       "Growth Marketing Intern (Summer 2027)",
-      "Product Management MBA Intern, Data Center GPU - Summer 2027",
     ]) {
       const v = verdict(t);
       expect(v.ok, t).toBe(true);
@@ -68,11 +68,41 @@ describe("classify", () => {
     expect(verdict("Unified Communications Technology Engineering Intern").ok).toBe(false);
     expect(verdict("Data Science Intern - Strategy & Analytics").ok).toBe(false);
     expect(verdict("Data Scientist, Product Intern, MS, Summer 2027").ok).toBe(false);
+    expect(verdict("Backend Software Engineer Intern - Innovative Growth", { company: "TikTok" })).toEqual({
+      ok: false,
+      why: "engineering",
+    });
+    expect(
+      verdict("2027 Summer Intern, MS/PhD, Quantitative UX Researcher, Growth", { company: "Waymo" }).ok,
+    ).toBe(false);
   });
 
   it("keeps core roles even with technical words in the title", () => {
     expect(verdict("Product Management Intern - Energy Engineering").ok).toBe(true);
     expect(verdict("Technical Product Manager Intern").ok).toBe(true);
+    const pmt = verdict("Product Manager Technical (PMT) Intern - Summer 2027", { company: "Amazon" });
+    expect(pmt.ok && pmt.job.tier).toBe("core");
+    expect(pmt.ok && pmt.job.priority).toBe(true);
+  });
+
+  it("rejects new-grad and graduate-degree-only roles", () => {
+    expect(verdict("Product Manager, New Grad 2027 Intern")).toEqual({ ok: false, why: "new grad" });
+    expect(verdict("Product Growth Intern (MBA), Summer 2027")).toEqual({
+      ok: false,
+      why: "graduate-degree only",
+    });
+  });
+
+  it("marks only top-tier companies and priority role reasons", () => {
+    const google = verdict("Associate Product Marketing Manager Intern, Summer 2027", { company: "Google" });
+    expect(google.ok && google.job.tier).toBe("core");
+    expect(google.ok && google.job.priority).toBe(true);
+
+    const ibotta = verdict("D2C Marketing Intern (Summer 2027)", { company: "Ibotta" });
+    expect(ibotta.ok && ibotta.job.priority).toBe(false);
+    expect(isPriority("Scale AI", "growth")).toBe(true);
+    expect(isPriority("Uline", "product management")).toBe(false);
+    expect(isPriority("Google", "strategy & ops")).toBe(false);
   });
 
   it("rejects off-season and stale cycles", () => {

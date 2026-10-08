@@ -1,6 +1,6 @@
 import { sources } from "./companies.js";
 import { classify } from "./filter.js";
-import { postText } from "./slack.js";
+import { dmUser, postText, postToSlack } from "./slack.js";
 import { buildSnapshot, saveSnapshot } from "./snapshot.js";
 import { fingerprint, key, loadState, saveState } from "./state.js";
 import type { MatchedJob, RawJob } from "./types.js";
@@ -11,6 +11,8 @@ const ALLOW_NON_US = process.env.ALLOW_NON_US === "1";
 /** On a cold state, only alert on jobs posted within this window so we don't dump the whole backlog. */
 const COLD_START_HOURS = Number(process.env.COLD_START_HOURS ?? 72);
 const WEBHOOK = process.env.SLACK_WEBHOOK_URL;
+const SLACK_BOT_TOKEN = process.env.SLACK_BOT_TOKEN;
+const SLACK_USER_ID = process.env.SLACK_USER_ID;
 const OPEN_PATH = process.env.OPEN_PATH ?? "state/open.json";
 const FETCH_CONCURRENCY = 32;
 
@@ -83,7 +85,22 @@ async function main(): Promise<void> {
   console.log(
     `${jobs.length} postings from ${sources.length - failures.length}/${sources.length} sources, ${matched} match, ${fresh.length} new${coldStart ? " (cold start)" : ""}, ${((Date.now() - started) / 1000).toFixed(1)}s`,
   );
-  for (const j of fresh) console.log(`  [${j.tier}] ${j.company} — ${j.title} ${j.location ? `(${j.location})` : ""} ${j.url}`);
+  for (const j of fresh)
+    console.log(
+      `  [${j.priority ? "priority" : j.tier}] ${j.company} — ${j.title} ${j.location ? `(${j.location})` : ""} ${j.url}`,
+    );
+
+  if (!DRY_RUN && WEBHOOK && fresh.length > 0) await postToSlack(WEBHOOK, fresh, SLACK_USER_ID);
+  const priority = fresh.filter((j) => j.priority);
+  if (!DRY_RUN && priority.length > 0 && SLACK_BOT_TOKEN && SLACK_USER_ID) {
+    try {
+      await dmUser(SLACK_BOT_TOKEN, SLACK_USER_ID, priority);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`intern-radar: DM alert failed: ${message}`);
+      if (WEBHOOK) await postText(WEBHOOK, `intern-radar: DM alert failed: ${message}`);
+    }
+  }
 
   if (!DRY_RUN && WEBHOOK && failures.length > 0 && failures.length >= sources.length / 2) {
     await postText(WEBHOOK, `intern-radar: ${failures.length}/${sources.length} sources failed this run:\n${failures.join("\n")}`);

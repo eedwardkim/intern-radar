@@ -12,6 +12,7 @@ const job = (source: string, id: string, company: string, title: string): Matche
   title,
   url: `https://example.com/${id}`,
   tier: "core",
+  priority: false,
   reason: "product marketing",
 });
 

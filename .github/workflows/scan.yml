@@ -38,6 +38,8 @@ jobs:
       - run: pnpm scan
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_USER_ID: U0C2GLNRJQ0
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
       - name: Persist seen-job state
         if: ${{ !inputs.dry_run }}

@@ -14,6 +14,7 @@ export interface OpenJob {
   postedAt?: string;
   tier: MatchedJob["tier"];
   reason: string;
+  priority: boolean;
   firstSeen: string;
 }
 
@@ -52,6 +53,7 @@ export function buildSnapshot(jobs: MatchedJob[], seen: Record<string, string>, 
           ...(job.postedAt ? { postedAt: job.postedAt } : {}),
           tier: job.tier,
           reason: job.reason,
+          priority: job.priority,
           firstSeen: seen[k] ?? seen[fp] ?? now.toISOString(),
         };
       })

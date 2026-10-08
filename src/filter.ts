@@ -1,11 +1,12 @@
 import type { MatchedJob, RawJob, Tier } from "./types.js";
+import { isPriority } from "./priority.js";
 
 /*
  * Title-first filtering. Descriptions are inconsistent across ATSs, so every rule that decides
  * whether to alert reads the title; the description is only used as a season/year signal.
  */
 
-const INTERN_RE = /\b(intern|interns|internship|internships|co-?op|mba intern|summer analyst)\b/i;
+const INTERN_RE = /\b(intern|interns|internship|internships|co-?op|summer analyst)\b/i;
 
 const CORE_RE: [RegExp, string][] = [
   [/\bproduct marketing\b|\bpmm\b|\bapmm\b/i, "product marketing"],
@@ -25,11 +26,12 @@ const ADJACENT_RE: [RegExp, string][] = [
   [/\bproduct (ops|operations|strategy|solutions)\b/i, "product-adjacent"],
   [/\bcustomer success\b|\bcustomer experience\b/i, "customer"],
   [/\bfounder'?s? (associate|office)\b|\bchief of staff\b/i, "founder's office"],
-  [/\bmba\b/i, "MBA"],
 ];
 
 /** Roles that are "internships" in name only. */
 const REJECT_RE: [RegExp, string][] = [
+  [/\bnew[- ]grad(uate)?s?\b|\brecent grad(uate)?s?\b|\bearly career\b|\bentry[- ]level\b/i, "new grad"],
+  [/\bmba\b|\bms\/phd\b|\bph\.?d\b|\bmaster'?s\b|\bgraduate (student|intern)/i, "graduate-degree only"],
   [/\bugc\b|user[- ]generated/i, "UGC"],
   [/\bcontent creator\b|\bcreator\b|\binfluencer\b/i, "creator/influencer"],
   [/\bambassador\b|\bcampus rep\b|\bstudent rep\b/i, "ambassador"],
@@ -44,6 +46,7 @@ const REJECT_RE: [RegExp, string][] = [
 
 /** Technical roles that only slip through via an adjacent keyword ("Quantitative Strategy Developer"). */
 const TECHNICAL_RE: [RegExp, string][] = [
+  [/\b(ux|user) research/i, "research"],
   [/\bengineer(ing)?\b|\bdeveloper\b|\bdevelopment engineer/i, "engineering"],
   [/\bquant(itative)?\b|\btrad(er|ing)\b/i, "quant"],
   [/\bdata scien|\banalytics engineer|\bmachine learning\b|\b(ml|ai) research/i, "data science"],
@@ -96,14 +99,20 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
   if (!match) return { ok: false, why: "not a marketing/product/GTM role" };
   if ("reject" in match) return { ok: false, why: match.reject };
 
-  return { ok: true, job: { ...job, tier: match.tier, reason: match.reason } };
+  return {
+    ok: true,
+    job: { ...job, tier: match.tier, reason: match.reason, priority: isPriority(job.company, match.reason) },
+  };
 }
 
 function matchRole(title: string): { tier: Tier; reason: string } | { reject: string } | undefined {
   if (/\bdata scientist\b/i.test(title) && !/\bproduct manag(er|ement)\b/i.test(title))
     return { reject: "data science" };
+  const productRoleException = /\bproduct manag(er|ement)\b|\bproduct marketing\b|\bpmm\b|\bapmm\b|\bapm\b/i.test(title);
+  if (!productRoleException) {
+    for (const [re, reject] of TECHNICAL_RE) if (re.test(title)) return { reject };
+  }
   for (const [re, reason] of CORE_RE) if (re.test(title)) return { tier: "core", reason };
-  for (const [re, reject] of TECHNICAL_RE) if (re.test(title)) return { reject };
   for (const [re, reason] of ADJACENT_RE) if (re.test(title)) return { tier: "adjacent", reason };
   return undefined;
 }
