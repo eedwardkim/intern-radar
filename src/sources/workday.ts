@@ -43,6 +43,7 @@ export function workday(company: string, host: string, tenant: string, site: str
   const base = `https://${host}/wday/cxs/${tenant}/${site}/jobs`;
   return {
     name: `workday:${tenant}`,
+    company,
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const searchText of searches) {

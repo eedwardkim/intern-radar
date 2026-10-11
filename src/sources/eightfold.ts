@@ -13,6 +13,7 @@ interface EfPosition {
 export function eightfold(company: string, host: string, domain: string, searches = ["intern"]): Source {
   return {
     name: `eightfold:${domain}`,
+    company,
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const q of searches) {

@@ -14,6 +14,7 @@ export interface RawJob {
 
 export interface Source {
   name: string;
+  company?: string;
   fetch(): Promise<RawJob[]>;
 }
 
@@ -21,6 +22,7 @@ export type Tier = "core" | "adjacent";
 
 export interface MatchedJob extends RawJob {
   tier: Tier;
+  priority: boolean;
   /** Which filter rule matched the title. */
   reason: string;
 }

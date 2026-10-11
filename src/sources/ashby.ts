@@ -15,6 +15,7 @@ interface AshbyJob {
 export function ashby(company: string, board: string): Source {
   return {
     name: `ashby:${board}`,
+    company,
     async fetch(): Promise<RawJob[]> {
       const data = await getJson<{ jobs: AshbyJob[] }>(`https://api.ashbyhq.com/posting-api/job-board/${board}`);
       return data.jobs

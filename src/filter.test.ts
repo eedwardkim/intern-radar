@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, targetYear } from "./filter.js";
+import { isPriority, isVettedEmployer } from "./priority.js";
 import type { RawJob } from "./types.js";
 
 const NOW = new Date("2026-09-17T00:00:00Z");
@@ -28,7 +29,6 @@ describe("classify", () => {
       "APMM Intern",
       "Go-To-Market Intern, Summer 2027",
       "Growth Marketing Intern (Summer 2027)",
-      "Product Management MBA Intern, Data Center GPU - Summer 2027",
     ]) {
       const v = verdict(t);
       expect(v.ok, t).toBe(true);
@@ -67,11 +67,92 @@ describe("classify", () => {
     expect(verdict("Product Design Intern").ok).toBe(false);
     expect(verdict("Unified Communications Technology Engineering Intern").ok).toBe(false);
     expect(verdict("Data Science Intern - Strategy & Analytics").ok).toBe(false);
+    expect(verdict("Data Scientist, Product Intern, MS, Summer 2027").ok).toBe(false);
+    expect(verdict("Backend Software Engineer Intern - Innovative Growth", { company: "TikTok" })).toEqual({
+      ok: false,
+      why: "engineering",
+    });
+    expect(
+      verdict("2027 Summer Intern, MS/PhD, Quantitative UX Researcher, Growth", { company: "Waymo" }).ok,
+    ).toBe(false);
   });
 
   it("keeps core roles even with technical words in the title", () => {
     expect(verdict("Product Management Intern - Energy Engineering").ok).toBe(true);
     expect(verdict("Technical Product Manager Intern").ok).toBe(true);
+    const pmt = verdict("Product Manager Technical (PMT) Intern - Summer 2027", { company: "Amazon" });
+    expect(pmt.ok && pmt.job.tier).toBe("core");
+    expect(pmt.ok && pmt.job.priority).toBe(true);
+  });
+
+  it("rejects new-grad and graduate-degree-only roles", () => {
+    expect(verdict("Product Manager, New Grad 2027 Intern")).toEqual({ ok: false, why: "new grad" });
+    expect(verdict("Product Growth Intern (MBA), Summer 2027")).toEqual({
+      ok: false,
+      why: "graduate-degree only",
+    });
+    for (const title of [
+      "Brand Management Intern (MBA - Summer 2027)",
+      "MBA Intern",
+      "PhD Product Intern",
+      "Ph.D. Product Intern",
+      "Masters Product Intern",
+      "Senior Associate Intern - Summer 2027",
+      "Sr. Associate Brand Manager Intern",
+      "MS Intern",
+      "Graduate Intern",
+      "Doctoral Product Intern",
+    ]) {
+      expect(verdict(title), title).toEqual({ ok: false, why: "graduate-degree only" });
+    }
+    expect(verdict("Communications Intern - Year Round Internship in NY")).toEqual({
+      ok: false,
+      why: "year-round",
+    });
+  });
+
+  it("vets list-source employers against priority and direct-company sets", () => {
+    const electro = verdict("NIL Athlete Relations & Brand Marketing Intern", {
+      company: "Electro",
+      source: "jobright",
+    });
+    expect(electro).toEqual({ ok: false, why: "unvetted employer (list source)" });
+
+    const robinhood = verdict("NIL Athlete Relations & Brand Marketing Intern", {
+      company: "Robinhood",
+      source: "simplify",
+    });
+    expect(robinhood.ok).toBe(true);
+
+    expect(
+      verdict("Marketing Intern", { company: "The Clorox Company", source: "jobright" }),
+    ).toEqual({ ok: false, why: "unvetted employer (list source)" });
+    expect(verdict("Marketing Intern", { company: "Hightouch, Inc.", source: "simplify" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { company: "Electro", source: "greenhouse" }).ok).toBe(true);
+  });
+
+  it("blocks removed employers from every source", () => {
+    expect(verdict("Marketing Intern", { company: "Intel", source: "greenhouse" })).toEqual({
+      ok: false,
+      why: "blocked employer",
+    });
+    expect(verdict("Marketing Intern", { company: "The Intel, Inc.", source: "jobright" })).toEqual({
+      ok: false,
+      why: "blocked employer",
+    });
+    expect(isVettedEmployer("Intel")).toBe(false);
+  });
+
+  it("marks only top-tier companies and priority role reasons", () => {
+    const google = verdict("Associate Product Marketing Manager Intern, Summer 2027", { company: "Google" });
+    expect(google.ok && google.job.tier).toBe("core");
+    expect(google.ok && google.job.priority).toBe(true);
+
+    const ibotta = verdict("D2C Marketing Intern (Summer 2027)", { company: "Ibotta" });
+    expect(ibotta.ok && ibotta.job.priority).toBe(false);
+    expect(isPriority("Scale AI", "growth")).toBe(true);
+    expect(isPriority("Uline", "product management")).toBe(false);
+    expect(isPriority("Google", "strategy & ops")).toBe(false);
   });
 
   it("rejects off-season and stale cycles", () => {
@@ -90,8 +171,39 @@ describe("classify", () => {
   it("filters non-US locations unless a US hint is present", () => {
     expect(verdict("Marketing Intern", { location: "London, UK" }).ok).toBe(false);
     expect(verdict("Marketing Intern", { location: "Bangalore, India" }).ok).toBe(false);
-    expect(verdict("Marketing Intern", { location: "London, UK | New York, NY" }).ok).toBe(true);
+    expect(verdict("Product Management Intern (2027) - Belgrade", { company: "Databricks" })).toEqual({
+      ok: false,
+      why: "non-US",
+    });
+    expect(verdict("Marketing Intern", { location: "Belgrade, Serbia" })).toEqual({ ok: false, why: "non-US" });
+    expect(
+      verdict("Marketing Intern", { url: "https://example.com/job/Amsterdam/marketing-intern" }),
+    ).toEqual({ ok: false, why: "non-US" });
+    expect(verdict("Marketing Intern", { url: "https://example.com/job/Luxembourg/marketing-intern" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { url: "https://example.com/job/Milano/marketing-intern" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { location: "Toronto, Canada" })).toEqual({ ok: false, why: "non-US" });
+    expect(verdict("Marketing Intern", { location: "GT - Guatemala City, Guatemala" })).toEqual({
+      ok: false,
+      why: "non-US",
+    });
+    expect(verdict("Marketing Intern", { location: "Central, HK" })).toEqual({ ok: false, why: "non-US" });
+    for (const location of [
+      "Guatemala City, Guatemala",
+      "San José, Costa Rica",
+      "Lima, Peru",
+      "Panama City, Panama",
+      "Santo Domingo, Dominican Republic",
+      "Quito, Ecuador",
+      "Montevideo, Uruguay",
+    ]) {
+      expect(verdict("Marketing Intern", { location }), location).toEqual({ ok: false, why: "non-US" });
+    }
+    expect(verdict("Marketing Intern", { location: "USA - CA - Pleasanton" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "San Juan, Puerto Rico" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "Bellevue, Washington; Mountain View, California" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "London, UK; New York, NY" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Remote" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "Warsaw, IN" }).ok).toBe(true);
     expect(classify(job("Marketing Intern", { location: "Toronto, Canada" }), { now: NOW, allowNonUS: true }).ok).toBe(true);
   });
 });

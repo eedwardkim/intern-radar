@@ -13,6 +13,7 @@ interface LeverPosting {
 export function lever(company: string, site: string): Source {
   return {
     name: `lever:${site}`,
+    company,
     async fetch(): Promise<RawJob[]> {
       const data = await getJson<LeverPosting[]>(`https://api.lever.co/v0/postings/${site}?mode=json`);
       return data.map((p) => ({
