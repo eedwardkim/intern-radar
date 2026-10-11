@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { dedupeMatchedJobs } from "./dedupe.js";
 import { fingerprint, key } from "./state.js";
 import type { MatchedJob } from "./types.js";
 
@@ -23,24 +24,12 @@ export interface OpenSnapshot {
   jobs: OpenJob[];
 }
 
-function isCommunitySource(source: string): boolean {
-  return source === "simplify" || source === "jobright";
-}
-
 export function buildSnapshot(jobs: MatchedJob[], seen: Record<string, string>, now: Date): OpenSnapshot {
-  const byFingerprint = new Map<string, MatchedJob>();
-  for (const job of jobs) {
-    const fp = fingerprint(job);
-    const previous = byFingerprint.get(fp);
-    if (!previous || (isCommunitySource(previous.source) && !isCommunitySource(job.source))) {
-      byFingerprint.set(fp, job);
-    }
-  }
-
   return {
     generatedAt: now.toISOString(),
-    jobs: [...byFingerprint.entries()]
-      .map(([fp, job]) => {
+    jobs: dedupeMatchedJobs(jobs)
+      .map((job) => {
+        const fp = fingerprint(job);
         const k = key(job.source, job.id);
         return {
           key: k,

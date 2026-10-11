@@ -1,6 +1,6 @@
 import type { MatchedJob, RawJob, Tier } from "./types.js";
 import { LIST_SOURCE_IDS } from "./sources/lists.js";
-import { isPriority, isVettedEmployer } from "./priority.js";
+import { isBlockedEmployer, isPriority, isVettedEmployer } from "./priority.js";
 
 /*
  * Title-first filtering. Descriptions are inconsistent across ATSs, so every rule that decides
@@ -57,10 +57,23 @@ const TECHNICAL_RE: [RegExp, string][] = [
 ];
 
 const NON_US_RE =
-  /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|noida|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|singapore|japan|tokyo|korea|seoul|australia|sydney|melbourne|uk|united kingdom|london|ireland|dublin|cork|germany|berlin|munich|france|paris|spain|madrid|barcelona|netherlands|amsterdam|poland|warsaw|israel|tel aviv|brazil|sao paulo|são paulo|mexico|mexico city|canada|toronto|vancouver|montreal|switzerland|zurich|sweden|stockholm|denmark|copenhagen|italy|milan|portugal|lisbon|uae|dubai|philippines|manila|indonesia|jakarta|vietnam|ho chi minh|hanoi|thailand|bangkok|malaysia|kuala lumpur|egypt|nigeria|kenya|south africa|argentina|colombia|chile|czech|prague|romania|hungary|budapest|austria|vienna|belgium|brussels|finland|helsinki|norway|oslo|new zealand|turkey|istanbul|saudi|riyadh|pakistan|bangladesh|sri lanka|prc)\b/i;
+  /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|noida|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|singapore|japan|tokyo|korea|seoul|australia|sydney|melbourne|uk|united kingdom|london|ireland|dublin|cork|germany|berlin|munich|france|paris|spain|madrid|barcelona|netherlands|amsterdam|poland|warsaw|serbia|belgrade|israel|tel aviv|brazil|sao paulo|são paulo|mexico|mexico city|canada|toronto|vancouver|montreal|switzerland|zurich|sweden|stockholm|denmark|copenhagen|italy|milan|milano|luxembourg|portugal|lisbon|uae|dubai|philippines|manila|indonesia|jakarta|vietnam|ho chi minh|hanoi|thailand|bangkok|malaysia|kuala lumpur|egypt|nigeria|kenya|south africa|argentina|colombia|chile|czech|prague|romania|hungary|budapest|austria|vienna|belgium|brussels|finland|helsinki|norway|oslo|new zealand|turkey|istanbul|saudi|riyadh|pakistan|bangladesh|sri lanka|prc)\b/i;
 
 const US_HINT_RE =
-  /\b(us|u\.s\.|usa|united states|remote|ca|ny|tx|wa|ma|il|ga|fl|az|nc|va|pa|dc|ut|mn|oh|mi|nj|md|tn|wi|mo|ct|nv|sc|ky|al|ia|ks|ar|ne|id|nm|nh|ri|mt|sd|nd|ak|vt|wv|wy|ms|california|new york|texas|washington|seattle|san francisco|bay area|los angeles|austin|chicago|boston|denver|atlanta|miami|menlo park|mountain view|sunnyvale|cupertino|santa clara|palo alto|redmond|bellevue|nyc)\b/i;
+  /\b(?:us|usa|united states)\b|\bu\.s\.(?=\W|$)|\bremote\s+us\b|\b(?:seattle|san francisco|bay area|los angeles|austin|chicago|boston|denver|atlanta|miami|menlo park|mountain view|sunnyvale|cupertino|santa clara|palo alto|redmond|bellevue|nyc|new york)\b/i;
+
+const US_STATE_RE =
+  /,\s*(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|district of columbia|AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/i;
+
+function urlLocation(url: string): string {
+  try {
+    const pathname = decodeURIComponent(new URL(url).pathname);
+    const location = /\/job\/([^/]+)/i.exec(pathname)?.[1];
+    return location?.replace(/[-_/]+/g, " ") ?? "";
+  } catch {
+    return "";
+  }
+}
 
 const CYCLE_MONTH = 6;
 
@@ -77,6 +90,8 @@ export interface FilterOptions {
 export type Verdict = { ok: true; job: MatchedJob } | { ok: false; why: string };
 
 export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
+  if (isBlockedEmployer(job.company)) return { ok: false, why: "blocked employer" };
+
   const title = job.title.trim();
 
   if (!INTERN_RE.test(title)) return { ok: false, why: "not an internship" };
@@ -89,15 +104,13 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
   const seasonVerdict = checkSeason(title, job.description, opts.now);
   if (seasonVerdict) return { ok: false, why: seasonVerdict };
 
-  if (!opts.allowNonUS && job.location) {
-    const loc = job.location;
-    if (NON_US_RE.test(loc) && !US_HINT_RE.test(loc) && !/,\s*IN(?:,|$)/.test(loc))
-      return { ok: false, why: `non-US (${loc})` };
-    // Workday collapses multi-site postings to "N Locations"; the primary site is still in the URL slug.
-    if (/^\d+ locations$/i.test(loc.trim())) {
-      const slug = decodeURIComponent(new URL(job.url).pathname).replace(/[-_/]+/g, " ");
-      if (NON_US_RE.test(slug)) return { ok: false, why: `non-US (${slug.trim()})` };
-    }
+  if (!opts.allowNonUS) {
+    const collapsedLocations = job.location && /^\d+ locations$/i.test(job.location.trim());
+    const placeText = [job.location, title, !job.location || collapsedLocations ? urlLocation(job.url) : ""]
+      .filter(Boolean)
+      .join(" ");
+    if (NON_US_RE.test(placeText) && !US_HINT_RE.test(placeText) && !US_STATE_RE.test(placeText))
+      return { ok: false, why: "non-US" };
   }
 
   const match = matchRole(title);

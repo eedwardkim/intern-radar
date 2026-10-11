@@ -1,4 +1,5 @@
 import { sources } from "./companies.js";
+import { dedupeMatchedJobs } from "./dedupe.js";
 import { classify } from "./filter.js";
 import { dmUser, postText, postToSlack } from "./slack.js";
 import { buildSnapshot, saveSnapshot } from "./snapshot.js";
@@ -53,7 +54,6 @@ async function main(): Promise<void> {
   const { jobs, failures } = await fetchAll();
   for (const f of failures) console.error(`source failed — ${f}`);
 
-  const fresh: MatchedJob[] = [];
   const open: MatchedJob[] = [];
   const rejected = new Map<string, number>();
   let matched = 0;
@@ -67,6 +67,12 @@ async function main(): Promise<void> {
     }
     matched++;
     open.push(verdict.job);
+  }
+
+  const currentJobs = dedupeMatchedJobs(open);
+  const fresh: MatchedJob[] = [];
+  for (const job of currentJobs) {
+    const k = key(job.source, job.id);
     const fp = fingerprint(job);
     if (state.seen[k] || state.seen[fp]) continue;
     state.seen[k] = now.toISOString();
@@ -76,7 +82,7 @@ async function main(): Promise<void> {
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
       if (Number.isNaN(posted) || now.getTime() - posted > COLD_START_HOURS * 3_600_000) continue;
     }
-    fresh.push(verdict.job);
+    fresh.push(job);
   }
 
   if (VERBOSE) {
@@ -107,7 +113,7 @@ async function main(): Promise<void> {
   }
 
   if (!DRY_RUN || process.env.OPEN_PATH) {
-    await saveSnapshot(buildSnapshot(open, state.seen, now), OPEN_PATH);
+    await saveSnapshot(buildSnapshot(currentJobs, state.seen, now), OPEN_PATH);
   }
   state.lastRun = now.toISOString();
   if (!DRY_RUN) await saveState(state);

@@ -29,6 +29,14 @@ describe("buildSnapshot", () => {
     });
   });
 
+  it("dedupes different titles by normalized URL and prefers the direct-source copy", () => {
+    const list = { ...job("jobright", "listing", "TikTok", "Old title"), url: "https://lifeattiktok.com/search/7669705525866383621?utm_source=list" };
+    const direct = { ...job("tiktok", "7669705525866383621", "TikTok", "Current title"), url: "https://lifeattiktok.com/search/7669705525866383621" };
+    const snapshot = buildSnapshot([list, direct], {}, now);
+    expect(snapshot.jobs).toHaveLength(1);
+    expect(snapshot.jobs[0]).toMatchObject({ source: "tiktok", title: "Current title" });
+  });
+
   it("uses key, then fingerprint, then scan time for firstSeen", () => {
     const a = job("ashby", "a", "Alpha", "APMM Intern");
     const b = job("ashby", "b", "Beta", "APMM Intern");

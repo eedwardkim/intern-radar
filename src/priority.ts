@@ -86,6 +86,34 @@ const PRIORITY_COMPANIES = new Set(
   ].map(normalizeCompany),
 );
 
+const BLOCKED_EMPLOYERS = new Set(
+  [
+    "Gilead",
+    "HPE",
+    "Philips",
+    "Caterpillar",
+    "3M",
+    "Boeing",
+    "Medtronic",
+    "Home Depot",
+    "CVS Health",
+    "Constellation Brands",
+    "Travelers",
+    "USAA",
+    "Applied Materials",
+    "AspenTech",
+    "FIS",
+    "Micron",
+    "Abbott",
+    "Amgen",
+    "Roche",
+    "Bristol Myers Squibb",
+    "HP",
+    "GM",
+    "Intel",
+  ].map(normalizeCompany),
+);
+
 const EXTRA_VETTED_COMPANIES = [
   "Microsoft",
   "Uber",
@@ -148,6 +176,11 @@ export function isPriority(company: string, reason: string): boolean {
   return PRIORITY_COMPANIES.has(normalizeCompany(company)) && PRIORITY_REASONS.has(reason);
 }
 
+export function isBlockedEmployer(company: string): boolean {
+  return BLOCKED_EMPLOYERS.has(normalizeCompany(company));
+}
+
 export function isVettedEmployer(company: string): boolean {
-  return VETTED_COMPANIES.has(normalizeCompany(company));
+  const normalized = normalizeCompany(company);
+  return !BLOCKED_EMPLOYERS.has(normalized) && VETTED_COMPANIES.has(normalized);
 }

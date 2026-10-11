@@ -37,6 +37,27 @@ describe("buildMessages", () => {
     expect(withoutPriority?.text).not.toContain("<@U1>");
     expect(JSON.stringify(withoutPriority?.blocks)).not.toContain("<@U1>");
   });
+
+  it("dedupes matching URLs and keeps the direct-source listing", () => {
+    const list = {
+      ...job("TikTok", "adjacent", false),
+      id: "list",
+      source: "jobright",
+      title: "Old title",
+      url: "https://lifeattiktok.com/search/7669705525866383621?utm_source=list",
+    };
+    const direct = {
+      ...job("TikTok", "core", true),
+      id: "direct",
+      source: "tiktok",
+      title: "Current title",
+      url: "https://lifeattiktok.com/search/7669705525866383621",
+    };
+    const [message] = buildMessages([list, direct], "U1");
+
+    expect(message?.text).toContain("Current title");
+    expect(message?.text).not.toContain("Old title");
+  });
 });
 
 describe("dmUser", () => {

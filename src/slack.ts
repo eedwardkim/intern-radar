@@ -1,4 +1,5 @@
 import type { MatchedJob } from "./types.js";
+import { dedupeMatchedJobs } from "./dedupe.js";
 
 const MAX_PER_MESSAGE = 15;
 const SLACK_API = "https://slack.com/api";
@@ -23,7 +24,7 @@ function line(j: MatchedJob): string {
 }
 
 export function buildMessages(jobs: MatchedJob[], mentionUserId?: string): { text: string; blocks: unknown[] }[] {
-  const sorted = [...jobs].sort((a, b) => {
+  const sorted = dedupeMatchedJobs(jobs).sort((a, b) => {
     const aPriority = a.priority ? 0 : a.tier === "core" ? 1 : 2;
     const bPriority = b.priority ? 0 : b.tier === "core" ? 1 : 2;
     return aPriority === bPriority ? a.company.localeCompare(b.company) : aPriority - bPriority;
@@ -70,7 +71,7 @@ export async function postToSlack(webhookUrl: string, jobs: MatchedJob[], mentio
 export async function dmUser(token: string, userId: string, jobs: MatchedJob[]): Promise<void> {
   const text = [
     `<@${userId}> Must-not-miss internship(s) just opened:`,
-    ...jobs.map(
+    ...dedupeMatchedJobs(jobs).map(
       (j) =>
         `• *${esc(j.company)}* — <${j.url}|${esc(j.title)}>${j.location ? ` (${esc(j.location)})` : ""}`,
     ),

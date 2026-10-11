@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classify, targetYear } from "./filter.js";
-import { isPriority } from "./priority.js";
+import { isPriority, isVettedEmployer } from "./priority.js";
 import type { RawJob } from "./types.js";
 
 const NOW = new Date("2026-09-17T00:00:00Z");
@@ -129,6 +129,18 @@ describe("classify", () => {
     expect(verdict("Marketing Intern", { company: "Electro", source: "greenhouse" }).ok).toBe(true);
   });
 
+  it("blocks removed employers from every source", () => {
+    expect(verdict("Marketing Intern", { company: "Intel", source: "greenhouse" })).toEqual({
+      ok: false,
+      why: "blocked employer",
+    });
+    expect(verdict("Marketing Intern", { company: "The Intel, Inc.", source: "jobright" })).toEqual({
+      ok: false,
+      why: "blocked employer",
+    });
+    expect(isVettedEmployer("Intel")).toBe(false);
+  });
+
   it("marks only top-tier companies and priority role reasons", () => {
     const google = verdict("Associate Product Marketing Manager Intern, Summer 2027", { company: "Google" });
     expect(google.ok && google.job.tier).toBe("core");
@@ -157,7 +169,19 @@ describe("classify", () => {
   it("filters non-US locations unless a US hint is present", () => {
     expect(verdict("Marketing Intern", { location: "London, UK" }).ok).toBe(false);
     expect(verdict("Marketing Intern", { location: "Bangalore, India" }).ok).toBe(false);
-    expect(verdict("Marketing Intern", { location: "London, UK | New York, NY" }).ok).toBe(true);
+    expect(verdict("Product Management Intern (2027) - Belgrade", { company: "Databricks" })).toEqual({
+      ok: false,
+      why: "non-US",
+    });
+    expect(verdict("Marketing Intern", { location: "Belgrade, Serbia" })).toEqual({ ok: false, why: "non-US" });
+    expect(
+      verdict("Marketing Intern", { url: "https://example.com/job/Amsterdam/marketing-intern" }),
+    ).toEqual({ ok: false, why: "non-US" });
+    expect(verdict("Marketing Intern", { url: "https://example.com/job/Luxembourg/marketing-intern" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { url: "https://example.com/job/Milano/marketing-intern" }).ok).toBe(false);
+    expect(verdict("Marketing Intern", { location: "Toronto, Canada" })).toEqual({ ok: false, why: "non-US" });
+    expect(verdict("Marketing Intern", { location: "Bellevue, Washington; Mountain View, California" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "London, UK; New York, NY" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Remote" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Warsaw, IN" }).ok).toBe(true);
     expect(classify(job("Marketing Intern", { location: "Toronto, Canada" }), { now: NOW, allowNonUS: true }).ok).toBe(true);
