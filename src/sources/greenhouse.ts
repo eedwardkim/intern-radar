@@ -13,6 +13,7 @@ interface GhJob {
 export function greenhouse(company: string, board: string): Source {
   return {
     name: `greenhouse:${board}`,
+    company,
     async fetch(): Promise<RawJob[]> {
       const data = await getJson<{ jobs: GhJob[] }>(
         `https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=false`,

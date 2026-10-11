@@ -91,6 +91,42 @@ describe("classify", () => {
       ok: false,
       why: "graduate-degree only",
     });
+    for (const title of [
+      "Brand Management Intern (MBA - Summer 2027)",
+      "MBA Intern",
+      "PhD Product Intern",
+      "Ph.D. Product Intern",
+      "Masters Product Intern",
+      "MS Intern",
+      "Graduate Intern",
+      "Doctoral Product Intern",
+    ]) {
+      expect(verdict(title), title).toEqual({ ok: false, why: "graduate-degree only" });
+    }
+    expect(verdict("Communications Intern - Year Round Internship in NY")).toEqual({
+      ok: false,
+      why: "year-round",
+    });
+  });
+
+  it("vets list-source employers against priority and direct-company sets", () => {
+    const electro = verdict("NIL Athlete Relations & Brand Marketing Intern", {
+      company: "Electro",
+      source: "jobright",
+    });
+    expect(electro).toEqual({ ok: false, why: "unvetted employer (list source)" });
+
+    const robinhood = verdict("NIL Athlete Relations & Brand Marketing Intern", {
+      company: "Robinhood",
+      source: "simplify",
+    });
+    expect(robinhood.ok).toBe(true);
+
+    expect(
+      verdict("Marketing Intern", { company: "The Clorox Company", source: "jobright" }),
+    ).toEqual({ ok: false, why: "unvetted employer (list source)" });
+    expect(verdict("Marketing Intern", { company: "Hightouch, Inc.", source: "simplify" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { company: "Electro", source: "greenhouse" }).ok).toBe(true);
   });
 
   it("marks only top-tier companies and priority role reasons", () => {

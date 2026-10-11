@@ -1,6 +1,8 @@
 import { getJson, getText } from "../http.js";
 import type { RawJob, Source } from "../types.js";
 
+export const LIST_SOURCE_IDS = new Set(["simplify", "jobright"]);
+
 /*
  * Community-maintained lists. These lag the ATS APIs by hours-to-days, so they only serve as a
  * safety net for companies we don't poll directly. Anything they surface still goes through the

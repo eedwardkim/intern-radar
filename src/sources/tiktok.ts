@@ -14,6 +14,7 @@ const INTERN_RECRUIT_TYPE = "202";
 export function tiktok(searches = ["marketing", "product"]): Source {
   return {
     name: "tiktok",
+    company: "TikTok",
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const keyword of searches) {

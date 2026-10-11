@@ -1,5 +1,6 @@
 import type { MatchedJob, RawJob, Tier } from "./types.js";
-import { isPriority } from "./priority.js";
+import { LIST_SOURCE_IDS } from "./sources/lists.js";
+import { isPriority, isVettedEmployer } from "./priority.js";
 
 /*
  * Title-first filtering. Descriptions are inconsistent across ATSs, so every rule that decides
@@ -31,7 +32,8 @@ const ADJACENT_RE: [RegExp, string][] = [
 /** Roles that are "internships" in name only. */
 const REJECT_RE: [RegExp, string][] = [
   [/\bnew[- ]grad(uate)?s?\b|\brecent grad(uate)?s?\b|\bearly career\b|\bentry[- ]level\b/i, "new grad"],
-  [/\bmba\b|\bms\/phd\b|\bph\.?d\b|\bmaster'?s\b|\bgraduate (student|intern)/i, "graduate-degree only"],
+  [/\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b/i, "graduate-degree only"],
+  [/\byear[- ]round\b/i, "year-round"],
   [/\bugc\b|user[- ]generated/i, "UGC"],
   [/\bcontent creator\b|\bcreator\b|\binfluencer\b/i, "creator/influencer"],
   [/\bambassador\b|\bcampus rep\b|\bstudent rep\b/i, "ambassador"],
@@ -80,6 +82,9 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
   if (!INTERN_RE.test(title)) return { ok: false, why: "not an internship" };
 
   for (const [re, why] of REJECT_RE) if (re.test(title)) return { ok: false, why };
+
+  if (LIST_SOURCE_IDS.has(job.source) && !isVettedEmployer(job.company))
+    return { ok: false, why: "unvetted employer (list source)" };
 
   const seasonVerdict = checkSeason(title, job.description, opts.now);
   if (seasonVerdict) return { ok: false, why: seasonVerdict };

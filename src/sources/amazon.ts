@@ -13,6 +13,7 @@ interface AmazonJob {
 export function amazon(searches = ["marketing intern", "product manager intern"]): Source {
   return {
     name: "amazon",
+    company: "Amazon",
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const q of searches) {

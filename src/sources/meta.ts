@@ -13,6 +13,7 @@ const LSD = "AVqbxe3J_YA";
 export function meta(searches = ["intern"]): Source {
   return {
     name: "meta",
+    company: "Meta",
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const q of searches) {

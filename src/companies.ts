@@ -364,3 +364,7 @@ export const sources: Source[] = [
   jobrightList("jobright-ai/2026-Marketing-Internship"),
   jobrightList("jobright-ai/2026-Product-Management-Internship"),
 ];
+
+export const DIRECT_COMPANIES = Array.from(
+  new Set(sources.flatMap((source) => (source.company ? [source.company] : []))),
+);

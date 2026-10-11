@@ -14,6 +14,7 @@ export interface RawJob {
 
 export interface Source {
   name: string;
+  company?: string;
   fetch(): Promise<RawJob[]>;
 }
 
