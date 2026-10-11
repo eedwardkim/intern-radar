@@ -1,5 +1,6 @@
 import { fingerprint } from "./state.js";
 import { LIST_SOURCE_IDS } from "./sources/lists.js";
+import { normalizeCompany } from "./priority.js";
 import type { MatchedJob } from "./types.js";
 
 const JOB_ID_PARAMS = new Set(["gh_jid", "token"]);
@@ -25,36 +26,78 @@ function preferSource(existing: MatchedJob, candidate: MatchedJob): MatchedJob {
   return LIST_SOURCE_IDS.has(existing.source) && !LIST_SOURCE_IDS.has(candidate.source) ? candidate : existing;
 }
 
+function longestUrlId(url: string): string | undefined {
+  return url.match(/\d{6,}/g)?.sort((a, b) => b.length - a.length)[0];
+}
+
+function companyTitleIdentity(job: MatchedJob): string {
+  const title = job.title
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b20\d{2}\b|\b(?:summer|spring|fall|winter)\b|\bmultiple teams\b/gi, " ")
+    .replace(/\bu\.s\.?(?=\W|$)|\bus\b/gi, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return `company:${normalizeCompany(job.company)}|title:${title}`;
+}
+
+function distinctDirectJobIds(a: MatchedJob, b: MatchedJob): boolean {
+  if (normalizeCompany(a.company) !== normalizeCompany(b.company)) return false;
+  const aUrlId = longestUrlId(a.url);
+  const bUrlId = longestUrlId(b.url);
+  return (aUrlId !== undefined && bUrlId !== undefined && aUrlId !== bUrlId) ||
+    (a.source === b.source && a.id !== b.id);
+}
+
 export function dedupeMatchedJobs(jobs: MatchedJob[]): MatchedJob[] {
-  const parents: number[] = [];
-  const selected: (MatchedJob | undefined)[] = [];
+  const parents = jobs.map((_, index) => index);
+  const selected = [...jobs];
   const byIdentity = new Map<string, number>();
+  const byFingerprint = new Map<string, number[]>();
+  const byCompanyTitle = new Map<string, number[]>();
   const root = (index: number): number => {
     if (parents[index] !== index) parents[index] = root(parents[index]!);
     return parents[index]!;
   };
+  const merge = (a: number, b: number): void => {
+    const aRoot = root(a);
+    const bRoot = root(b);
+    if (aRoot === bRoot) return;
+    const winner = Math.min(aRoot, bRoot);
+    const other = Math.max(aRoot, bRoot);
+    selected[winner] = preferSource(selected[winner]!, selected[other]!);
+    parents[other] = winner;
+  };
 
-  for (const job of jobs) {
-    const identities = [`fingerprint:${fingerprint(job)}`, `url:${normalizeJobUrl(job.url)}`];
-    const roots = [...new Set(identities.map((identity) => byIdentity.get(identity)).filter((i) => i !== undefined).map(root))];
-    if (roots.length === 0) {
-      const index = parents.length;
-      parents.push(index);
-      selected.push(job);
-      for (const identity of identities) byIdentity.set(identity, index);
-      continue;
+  for (const [index, job] of jobs.entries()) {
+    const identities = [`url:${normalizeJobUrl(job.url)}`];
+    const urlId = longestUrlId(job.url);
+    if (urlId) identities.push(`jobid:${normalizeCompany(job.company)}|${urlId}`);
+    for (const identity of identities) {
+      const previous = byIdentity.get(identity);
+      if (previous !== undefined) merge(index, previous);
+      byIdentity.set(identity, index);
     }
 
-    const winner = Math.min(...roots);
-    let chosen = preferSource(selected[winner]!, job);
-    for (const other of roots) {
-      if (other === winner) continue;
-      chosen = preferSource(chosen, selected[other]!);
-      parents[other] = winner;
+    const fp = fingerprint(job);
+    const fingerprintMatches = byFingerprint.get(fp) ?? [];
+    for (const previous of fingerprintMatches) {
+      const other = jobs[previous]!;
+      const listMatch = LIST_SOURCE_IDS.has(job.source) || LIST_SOURCE_IDS.has(other.source);
+      const sameCompany = normalizeCompany(job.company) === normalizeCompany(other.company);
+      if (listMatch || (sameCompany && !distinctDirectJobIds(job, other))) merge(index, previous);
     }
-    selected[winner] = chosen;
-    for (const identity of identities) byIdentity.set(identity, winner);
+    fingerprintMatches.push(index);
+    byFingerprint.set(fp, fingerprintMatches);
+
+    const titleKey = companyTitleIdentity(job);
+    const titleMatches = byCompanyTitle.get(titleKey) ?? [];
+    for (const previous of titleMatches) {
+      if (LIST_SOURCE_IDS.has(job.source) || LIST_SOURCE_IDS.has(jobs[previous]!.source)) merge(index, previous);
+    }
+    titleMatches.push(index);
+    byCompanyTitle.set(titleKey, titleMatches);
   }
 
-  return selected.filter((job, index): job is MatchedJob => job !== undefined && parents[index] === index);
+  return selected.filter((job, index) => root(index) === index);
 }

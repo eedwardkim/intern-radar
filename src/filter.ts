@@ -32,7 +32,10 @@ const ADJACENT_RE: [RegExp, string][] = [
 /** Roles that are "internships" in name only. */
 const REJECT_RE: [RegExp, string][] = [
   [/\bnew[- ]grad(uate)?s?\b|\brecent grad(uate)?s?\b|\bearly career\b|\bentry[- ]level\b/i, "new grad"],
-  [/\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b/i, "graduate-degree only"],
+  [
+    /\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b|\bsenior associate\b|\bsr\.?\s+associate\b/i,
+    "graduate-degree only",
+  ],
   [/\byear[- ]round\b/i, "year-round"],
   [/\bugc\b|user[- ]generated/i, "UGC"],
   [/\bcontent creator\b|\bcreator\b|\binfluencer\b/i, "creator/influencer"],
@@ -58,6 +61,9 @@ const TECHNICAL_RE: [RegExp, string][] = [
 
 const NON_US_RE =
   /\b(india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|noida|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|singapore|japan|tokyo|korea|seoul|australia|sydney|melbourne|uk|united kingdom|london|ireland|dublin|cork|germany|berlin|munich|france|paris|spain|madrid|barcelona|netherlands|amsterdam|poland|warsaw|serbia|belgrade|israel|tel aviv|brazil|sao paulo|são paulo|mexico|mexico city|canada|toronto|vancouver|montreal|switzerland|zurich|sweden|stockholm|denmark|copenhagen|italy|milan|milano|luxembourg|portugal|lisbon|uae|dubai|philippines|manila|indonesia|jakarta|vietnam|ho chi minh|hanoi|thailand|bangkok|malaysia|kuala lumpur|egypt|nigeria|kenya|south africa|argentina|colombia|chile|czech|prague|romania|hungary|budapest|austria|vienna|belgium|brussels|finland|helsinki|norway|oslo|new zealand|turkey|istanbul|saudi|riyadh|pakistan|bangladesh|sri lanka|prc)\b/i;
+
+const ADDITIONAL_NON_US_RE = /\b(?:guatemala|costa rica|peru|panama|dominican republic|ecuador|uruguay|hk)\b/i;
+const NON_US_LOCATION_PREFIX_RE = /^(?!US\b)[A-Z]{2}\s+-\s+/i;
 
 const US_HINT_RE =
   /\b(?:us|usa|united states)\b|\bu\.s\.(?=\W|$)|\bremote\s+us\b|\b(?:seattle|san francisco|bay area|los angeles|austin|chicago|boston|denver|atlanta|miami|menlo park|mountain view|sunnyvale|cupertino|santa clara|palo alto|redmond|bellevue|nyc|new york)\b/i;
@@ -109,7 +115,13 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
     const placeText = [job.location, title, !job.location || collapsedLocations ? urlLocation(job.url) : ""]
       .filter(Boolean)
       .join(" ");
-    if (NON_US_RE.test(placeText) && !US_HINT_RE.test(placeText) && !US_STATE_RE.test(placeText))
+    if (job.location && NON_US_LOCATION_PREFIX_RE.test(job.location.trim()))
+      return { ok: false, why: "non-US" };
+    if (
+      (NON_US_RE.test(placeText) || ADDITIONAL_NON_US_RE.test(placeText)) &&
+      !US_HINT_RE.test(placeText) &&
+      !US_STATE_RE.test(placeText)
+    )
       return { ok: false, why: "non-US" };
   }
 

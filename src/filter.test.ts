@@ -97,6 +97,8 @@ describe("classify", () => {
       "PhD Product Intern",
       "Ph.D. Product Intern",
       "Masters Product Intern",
+      "Senior Associate Intern - Summer 2027",
+      "Sr. Associate Brand Manager Intern",
       "MS Intern",
       "Graduate Intern",
       "Doctoral Product Intern",
@@ -180,6 +182,24 @@ describe("classify", () => {
     expect(verdict("Marketing Intern", { url: "https://example.com/job/Luxembourg/marketing-intern" }).ok).toBe(false);
     expect(verdict("Marketing Intern", { url: "https://example.com/job/Milano/marketing-intern" }).ok).toBe(false);
     expect(verdict("Marketing Intern", { location: "Toronto, Canada" })).toEqual({ ok: false, why: "non-US" });
+    expect(verdict("Marketing Intern", { location: "GT - Guatemala City, Guatemala" })).toEqual({
+      ok: false,
+      why: "non-US",
+    });
+    expect(verdict("Marketing Intern", { location: "Central, HK" })).toEqual({ ok: false, why: "non-US" });
+    for (const location of [
+      "Guatemala City, Guatemala",
+      "San José, Costa Rica",
+      "Lima, Peru",
+      "Panama City, Panama",
+      "Santo Domingo, Dominican Republic",
+      "Quito, Ecuador",
+      "Montevideo, Uruguay",
+    ]) {
+      expect(verdict("Marketing Intern", { location }), location).toEqual({ ok: false, why: "non-US" });
+    }
+    expect(verdict("Marketing Intern", { location: "USA - CA - Pleasanton" }).ok).toBe(true);
+    expect(verdict("Marketing Intern", { location: "San Juan, Puerto Rico" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Bellevue, Washington; Mountain View, California" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "London, UK; New York, NY" }).ok).toBe(true);
     expect(verdict("Marketing Intern", { location: "Remote" }).ok).toBe(true);

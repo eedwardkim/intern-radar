@@ -163,7 +163,7 @@ const PRIORITY_REASONS = new Set([
   "product-adjacent",
 ]);
 
-function normalizeCompany(company: string): string {
+export function normalizeCompany(company: string): string {
   return company
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
