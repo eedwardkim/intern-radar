@@ -153,6 +153,45 @@ describe("classify", () => {
     }
   });
 
+  it("prioritizes business undergraduate marketing programs", () => {
+    const businessIntern = verdict("Business Undergraduate Intern, Summer 2027", {
+      company: "Google",
+      location: "Mountain View, CA, USA",
+    });
+    expect(businessIntern.ok).toBe(true);
+    if (businessIntern.ok) {
+      expect(businessIntern.job.tier).toBe("core");
+      expect(businessIntern.job.reason).toBe("marketing program");
+      expect(businessIntern.job.priority).toBe(true);
+    }
+  });
+
+  it("prioritizes Apple's term-less business undergrad umbrella internship", () => {
+    const umbrella = verdict("Business, Marketing & Creative Undergrad Internships", {
+      company: "Apple",
+      location: "United States of America",
+    });
+    expect(umbrella.ok).toBe(true);
+    if (umbrella.ok) {
+      expect(umbrella.job.tier).toBe("core");
+      expect(umbrella.job.reason).toBe("marketing program");
+      expect(umbrella.job.priority).toBe(true);
+    }
+  });
+
+  it("rejects graduate-only business and non-US BS/MS roles", () => {
+    expect(verdict("Business Program Manager MBA Intern, 2027")).toEqual({
+      ok: false,
+      why: "graduate-degree only",
+    });
+    expect(
+      verdict("New Business Sales BS/MS Intern, 2027 (Multiple Languages)", {
+        company: "Google",
+        location: "Dublin",
+      }),
+    ).toEqual({ ok: false, why: "non-US" });
+  });
+
   it("rejects non-internships", () => {
     expect(verdict("Product Marketing Manager")).toEqual({ ok: false, why: "not an internship" });
     expect(verdict("Senior Manager, International Marketing").ok).toBe(false);

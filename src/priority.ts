@@ -155,6 +155,7 @@ const VETTED_COMPANIES = new Set([
 
 const PRIORITY_REASONS = new Set([
   "product marketing",
+  "marketing program",
   "go-to-market",
   "marketing",
   "brand",
