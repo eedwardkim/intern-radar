@@ -11,7 +11,7 @@ const job = (company: string, tier: MatchedJob["tier"], priority: boolean): Matc
   location: "New York, NY",
   tier,
   priority,
-  reason: priority ? "product management" : "marketing",
+  reason: priority ? "marketing" : tier === "adjacent" ? "product management" : "marketing",
 });
 
 afterEach(() => {

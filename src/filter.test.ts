@@ -24,7 +24,6 @@ describe("targetYear", () => {
 describe("classify", () => {
   it("accepts core roles", () => {
     for (const t of [
-      "Associate Product Manager (APM) Intern - Summer 2027",
       "Product Marketing Intern",
       "APMM Intern",
       "Go-To-Market Intern, Summer 2027",
@@ -37,10 +36,99 @@ describe("classify", () => {
   });
 
   it("accepts adjacent roles as adjacent", () => {
-    for (const t of ["Marketing Intern", "Brand Intern (Summer 2027)", "Business Development Intern", "Strategy & Operations Intern"]) {
+    for (const t of [
+      "Associate Product Manager (APM) Intern - Summer 2027",
+      "Product Manager Intern - Summer 2027",
+      "Product Intern - Summer 2027",
+      "Business Development Intern",
+      "Strategy & Operations Intern",
+    ]) {
       const v = verdict(t);
       expect(v.ok, t).toBe(true);
       if (v.ok) expect(v.job.tier).toBe("adjacent");
+    }
+  });
+
+  it("makes marketing the must-apply lane and keeps product management adjacent", () => {
+    const cases: Array<{
+      title: string;
+      company: string;
+      tier: "core" | "adjacent";
+      reason: string;
+      priority: boolean;
+      location?: string;
+    }> = [
+      {
+        title: "Marketing Intern, Summer 2027",
+        company: "Google",
+        tier: "core",
+        reason: "marketing",
+        priority: true,
+        location: "Mountain View, CA",
+      },
+      {
+        title: "Product Manager Intern - Summer 2027",
+        company: "Google",
+        tier: "adjacent",
+        reason: "product management",
+        priority: false,
+      },
+      {
+        title: "Growth Marketing Intern (Summer 2027)",
+        company: "Robinhood",
+        tier: "core",
+        reason: "marketing",
+        priority: true,
+      },
+      {
+        title: "Growth Product Manager Intern",
+        company: "Stripe",
+        tier: "adjacent",
+        reason: "product management",
+        priority: false,
+      },
+      {
+        title: "Integrated Marketing & Promotion Manager Intern",
+        company: "TikTok",
+        tier: "core",
+        reason: "marketing",
+        priority: true,
+      },
+      {
+        title: "Associate Product Marketing Manager BS/MS Intern, 2027",
+        company: "Google",
+        tier: "core",
+        reason: "product marketing",
+        priority: true,
+        location: "Mountain View, CA, USA",
+      },
+      {
+        title: "Brand Intern, Summer 2027",
+        company: "Google",
+        tier: "core",
+        reason: "brand",
+        priority: true,
+      },
+      {
+        title: "Growth Intern, Summer 2027",
+        company: "Google",
+        tier: "core",
+        reason: "growth",
+        priority: true,
+      },
+    ];
+
+    for (const expected of cases) {
+      const actual = verdict(expected.title, {
+        company: expected.company,
+        ...(expected.location ? { location: expected.location } : {}),
+      });
+      expect(actual.ok, expected.title).toBe(true);
+      if (actual.ok) {
+        expect(actual.job.tier).toBe(expected.tier);
+        expect(actual.job.reason).toBe(expected.reason);
+        expect(actual.job.priority).toBe(expected.priority);
+      }
     }
   });
 
@@ -77,12 +165,12 @@ describe("classify", () => {
     ).toBe(false);
   });
 
-  it("keeps core roles even with technical words in the title", () => {
+  it("keeps product roles passing technical checks and demotes PM to adjacent", () => {
     expect(verdict("Product Management Intern - Energy Engineering").ok).toBe(true);
     expect(verdict("Technical Product Manager Intern").ok).toBe(true);
     const pmt = verdict("Product Manager Technical (PMT) Intern - Summer 2027", { company: "Amazon" });
-    expect(pmt.ok && pmt.job.tier).toBe("core");
-    expect(pmt.ok && pmt.job.priority).toBe(true);
+    expect(pmt.ok && pmt.job.tier).toBe("adjacent");
+    expect(pmt.ok && pmt.job.priority).toBe(false);
   });
 
   it("rejects new-grad and graduate-degree-only roles", () => {
@@ -125,7 +213,11 @@ describe("classify", () => {
 
     const apm = verdict("Associate Product Manager BS/MS Intern, 2027", { company: "Google" });
     expect(apm.ok).toBe(true);
-    if (apm.ok) expect(apm.job.priority).toBe(true);
+    if (apm.ok) {
+      expect(apm.job.tier).toBe("adjacent");
+      expect(apm.job.reason).toBe("product management");
+      expect(apm.job.priority).toBe(false);
+    }
 
     expect(
       verdict("BS/MS Product Marketing Intern", { company: "Unvetted Employer", source: "jobright" }),

@@ -11,14 +11,14 @@ const INTERN_RE = /\b(intern|interns|internship|internships|co-?op|summer analys
 
 const CORE_RE: [RegExp, string][] = [
   [/\bproduct marketing\b|\bpmm\b|\bapmm\b/i, "product marketing"],
-  [/\b(associate )?product manag(er|ement)\b|\bapm\b|\bproduct intern\b/i, "product management"],
   [/\bgo[- ]to[- ]market\b|\bgtm\b/i, "go-to-market"],
-  [/\bgrowth\b/i, "growth"],
+  [/\bmarketing\b|\bcampaign\b|\bdemand gen/i, "marketing"],
+  [/\bbrand\b/i, "brand"],
+  [/^(?!.*\b(?:product manag|apm\b)).*\bgrowth\b/i, "growth"],
 ];
 
 const ADJACENT_RE: [RegExp, string][] = [
-  [/\bmarketing\b|\bcampaign\b|\bdemand gen/i, "marketing"],
-  [/\bbrand\b/i, "brand"],
+  [/\b(associate )?product manag(er|ement)\b|\bapm\b|\bproduct intern\b/i, "product management"],
   [/\bcommunications?\b|\bcomms\b|\bpublic relations\b|\bpr\b/i, "communications"],
   [/\bbusiness development\b|\bbizdev\b|\bpartnerships?\b/i, "business development"],
   [/\bstrategy( & | and )operations\b|\bbizops\b|\bbusiness operations\b|\bstrategy\b/i, "strategy & ops"],
