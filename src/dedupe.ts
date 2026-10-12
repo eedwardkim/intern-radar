@@ -1,9 +1,10 @@
 import { fingerprint } from "./state.js";
 import { LIST_SOURCE_IDS } from "./sources/lists.js";
 import { normalizeCompany } from "./priority.js";
-import type { MatchedJob } from "./types.js";
+import type { MatchedJob, RawJob } from "./types.js";
 
 const JOB_ID_PARAMS = new Set(["gh_jid", "token"]);
+const REJECTED_DIRECT_COPY_REASONS = new Set(["graduate-degree only", "new grad", "year-round", "non-US"]);
 
 export function normalizeJobUrl(value: string): string {
   try {
@@ -20,6 +21,22 @@ export function normalizeJobUrl(value: string): string {
   } catch {
     return value.split("#", 1)[0]!.split("?", 1)[0]!;
   }
+}
+
+export function suppressListCopiesOfRejectedDirectJobs(
+  jobs: RawJob[],
+  classifyJob: (job: RawJob) => { ok: true } | { ok: false; why: string },
+): RawJob[] {
+  const rejectedDirectUrls = new Set<string>();
+  for (const job of jobs) {
+    if (LIST_SOURCE_IDS.has(job.source)) continue;
+    const verdict = classifyJob(job);
+    if (!verdict.ok && REJECTED_DIRECT_COPY_REASONS.has(verdict.why))
+      rejectedDirectUrls.add(normalizeJobUrl(job.url));
+  }
+  return jobs.filter(
+    (job) => !LIST_SOURCE_IDS.has(job.source) || !rejectedDirectUrls.has(normalizeJobUrl(job.url)),
+  );
 }
 
 function preferSource(existing: MatchedJob, candidate: MatchedJob): MatchedJob {

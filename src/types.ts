@@ -10,6 +10,8 @@ export interface RawJob {
   postedAt?: string;
   /** Plain-text description, when the API returns it cheaply. */
   description?: string;
+  /** Greenhouse board token for fetching full job content. */
+  greenhouseBoard?: string;
 }
 
 export interface Source {
