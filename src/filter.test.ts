@@ -132,6 +132,27 @@ describe("classify", () => {
     }
   });
 
+  it("keeps PM titles adjacent when marketing or brand appears in the team name", () => {
+    for (const { title, company } of [
+      {
+        title: "Creative Product Manager Intern (International Advertising - Creative and Brand Innovation)",
+        company: "TikTok",
+      },
+      {
+        title: "Product Manager Intern, Marketing Technology",
+        company: "Google",
+      },
+    ]) {
+      const actual = verdict(title, { company });
+      expect(actual.ok, title).toBe(true);
+      if (actual.ok) {
+        expect(actual.job.reason).toBe("product management");
+        expect(actual.job.tier).toBe("adjacent");
+        expect(actual.job.priority).toBe(false);
+      }
+    }
+  });
+
   it("rejects non-internships", () => {
     expect(verdict("Product Marketing Manager")).toEqual({ ok: false, why: "not an internship" });
     expect(verdict("Senior Manager, International Marketing").ok).toBe(false);
@@ -208,6 +229,7 @@ describe("classify", () => {
     expect(apmm.ok).toBe(true);
     if (apmm.ok) {
       expect(apmm.job.tier).toBe("core");
+      expect(apmm.job.reason).toBe("product marketing");
       expect(apmm.job.priority).toBe(true);
     }
 

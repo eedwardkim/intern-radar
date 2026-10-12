@@ -12,8 +12,8 @@ const INTERN_RE = /\b(intern|interns|internship|internships|co-?op|summer analys
 const CORE_RE: [RegExp, string][] = [
   [/\bproduct marketing\b|\bpmm\b|\bapmm\b/i, "product marketing"],
   [/\bgo[- ]to[- ]market\b|\bgtm\b/i, "go-to-market"],
-  [/\bmarketing\b|\bcampaign\b|\bdemand gen/i, "marketing"],
-  [/\bbrand\b/i, "brand"],
+  [/^(?!.*\b(?:product manag|apm\b)).*(?:\bmarketing\b|\bcampaign\b|\bdemand gen)/i, "marketing"],
+  [/^(?!.*\b(?:product manag|apm\b)).*\bbrand\b/i, "brand"],
   [/^(?!.*\b(?:product manag|apm\b)).*\bgrowth\b/i, "growth"],
 ];
 
