@@ -7,6 +7,7 @@ import { greenhouse } from "./sources/greenhouse.js";
 import { lever } from "./sources/lever.js";
 import { jobrightList, simplify } from "./sources/lists.js";
 import { meta } from "./sources/meta.js";
+import { microsoft } from "./sources/microsoft.js";
 import { tiktok } from "./sources/tiktok.js";
 import { workday } from "./sources/workday.js";
 import type { Source } from "./types.js";
@@ -20,7 +21,8 @@ export const sources: Source[] = [
   apple(["intern"]),
   google(["intern", "associate product marketing manager", "associate product manager", "product marketing intern"]),
   meta(["intern"]),
-  amazon(["marketing intern", "product manager intern", "MBA intern"]),
+  amazon(["intern 2027", "marketing intern", "product manager intern", "program manager intern", "MBA intern"]),
+  microsoft(["intern", "intern marketing", "intern product"]),
   tiktok(["marketing", "product", "growth", "strategy"]),
   eightfold("Netflix", "explore.jobs.netflix.net", "netflix.com"),
 

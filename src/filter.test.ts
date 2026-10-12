@@ -132,6 +132,15 @@ describe("classify", () => {
     ).toEqual({ ok: false, why: "unvetted employer (list source)" });
   });
 
+  it("accepts Microsoft roles with US-suffix locations as priority", () => {
+    const microsoft = verdict("Product Marketing Manager Intern", {
+      company: "Microsoft",
+      location: "Redmond, WA, US",
+    });
+    expect(microsoft.ok).toBe(true);
+    if (microsoft.ok) expect(microsoft.job.priority).toBe(true);
+  });
+
   it("vets list-source employers against priority and direct-company sets", () => {
     const electro = verdict("NIL Athlete Relations & Brand Marketing Intern", {
       company: "Electro",
