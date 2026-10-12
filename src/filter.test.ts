@@ -132,6 +132,31 @@ describe("classify", () => {
     }
   });
 
+  it("classifies social media and selected content roles as marketing", () => {
+    const nuro = verdict("Social Media Intern", {
+      id: "8222063",
+      company: "Nuro",
+      source: "greenhouse",
+      url: "https://nuro.ai/careersitem?gh_jid=8222063",
+      location: "Mountain View, California (HQ)",
+      greenhouseBoard: "nuro",
+    });
+    const contentCreator = verdict("Content Creator Intern (Summer 2027)");
+    const influencer = verdict("Influencer Marketing Intern");
+
+    for (const [actual, title] of [
+      [nuro, "Social Media Intern"],
+      [contentCreator, "Content Creator Intern (Summer 2027)"],
+      [influencer, "Influencer Marketing Intern"],
+    ] as const) {
+      expect(actual.ok, title).toBe(true);
+      if (actual.ok) {
+        expect(actual.job.tier).toBe("core");
+        expect(actual.job.reason).toBe("marketing");
+      }
+    }
+  });
+
   it("keeps PM titles adjacent when marketing or brand appears in the team name", () => {
     for (const { title, company } of [
       {
@@ -200,19 +225,20 @@ describe("classify", () => {
   it("rejects UGC / creator / ambassador bait", () => {
     for (const t of [
       "UGC Marketing Intern",
-      "Content Creator Intern (TikTok)",
       "Brand Ambassador Internship",
       "Marketing Intern - Unpaid",
-      "Social Media Intern",
-      "Influencer Marketing Intern",
     ]) {
       expect(verdict(t).ok, t).toBe(false);
     }
+    expect(verdict("Creator Intern").ok).toBe(false);
+    expect(verdict("Creator Strategy Intern").ok).toBe(false);
   });
 
   it("rejects technical roles that only match an adjacent keyword", () => {
     expect(verdict("Quantitative Strategy Developer Intern").ok).toBe(false);
     expect(verdict("Product Design Intern").ok).toBe(false);
+    expect(verdict("Product Design Intern (2027)").ok).toBe(false);
+    expect(verdict("Software Engineer Intern, Content Platform").ok).toBe(false);
     expect(verdict("Unified Communications Technology Engineering Intern").ok).toBe(false);
     expect(verdict("Data Science Intern - Strategy & Analytics").ok).toBe(false);
     expect(verdict("Data Scientist, Product Intern, MS, Summer 2027").ok).toBe(false);
