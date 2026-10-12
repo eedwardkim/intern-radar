@@ -99,6 +99,7 @@ describe("classify", () => {
       "Masters Product Intern",
       "Senior Associate Intern - Summer 2027",
       "Sr. Associate Brand Manager Intern",
+      "Senior Associate BS/MS Intern",
       "MS Intern",
       "Graduate Intern",
       "Doctoral Product Intern",
@@ -109,6 +110,26 @@ describe("classify", () => {
       ok: false,
       why: "year-round",
     });
+  });
+
+  it("accepts undergrad-eligible BS/MS product roles", () => {
+    const apmm = verdict("Associate Product Marketing Manager BS/MS Intern, 2027", {
+      company: "Google",
+      location: "Mountain View, CA, USA",
+    });
+    expect(apmm.ok).toBe(true);
+    if (apmm.ok) {
+      expect(apmm.job.tier).toBe("core");
+      expect(apmm.job.priority).toBe(true);
+    }
+
+    const apm = verdict("Associate Product Manager BS/MS Intern, 2027", { company: "Google" });
+    expect(apm.ok).toBe(true);
+    if (apm.ok) expect(apm.job.priority).toBe(true);
+
+    expect(
+      verdict("BS/MS Product Marketing Intern", { company: "Unvetted Employer", source: "jobright" }),
+    ).toEqual({ ok: false, why: "unvetted employer (list source)" });
   });
 
   it("vets list-source employers against priority and direct-company sets", () => {

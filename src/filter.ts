@@ -29,13 +29,17 @@ const ADJACENT_RE: [RegExp, string][] = [
   [/\bfounder'?s? (associate|office)\b|\bchief of staff\b/i, "founder's office"],
 ];
 
+const SENIOR_ASSOCIATE_RE = /\bsenior associate\b|\bsr\.?\s+associate\b/i;
+const GRADUATE_DEGREE_RE =
+  /\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b/i;
+const UNDERGRAD_INDICATOR_RE =
+  /\b(?:bs|ba|b\.s\.?|b\.a\.?|bachelor'?s?|undergrad(?:uate)?)\b/i;
+
 /** Roles that are "internships" in name only. */
 const REJECT_RE: [RegExp, string][] = [
   [/\bnew[- ]grad(uate)?s?\b|\brecent grad(uate)?s?\b|\bearly career\b|\bentry[- ]level\b/i, "new grad"],
-  [
-    /\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b|\bsenior associate\b|\bsr\.?\s+associate\b/i,
-    "graduate-degree only",
-  ],
+  [SENIOR_ASSOCIATE_RE, "graduate-degree only"],
+  [GRADUATE_DEGREE_RE, "graduate-degree only"],
   [/\byear[- ]round\b/i, "year-round"],
   [/\bugc\b|user[- ]generated/i, "UGC"],
   [/\bcontent creator\b|\bcreator\b|\binfluencer\b/i, "creator/influencer"],
@@ -102,7 +106,11 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 
   if (!INTERN_RE.test(title)) return { ok: false, why: "not an internship" };
 
-  for (const [re, why] of REJECT_RE) if (re.test(title)) return { ok: false, why };
+  const hasUndergradIndicator = UNDERGRAD_INDICATOR_RE.test(title);
+  for (const [re, why] of REJECT_RE) {
+    if (re === GRADUATE_DEGREE_RE && hasUndergradIndicator) continue;
+    if (re.test(title)) return { ok: false, why };
+  }
 
   if (LIST_SOURCE_IDS.has(job.source) && !isVettedEmployer(job.company))
     return { ok: false, why: "unvetted employer (list source)" };

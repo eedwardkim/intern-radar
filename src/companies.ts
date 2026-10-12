@@ -18,7 +18,7 @@ const wd = (company: string, host: string, tenant: string, site: string) => work
 export const sources: Source[] = [
   // Big tech with custom career sites
   apple(["intern"]),
-  google(["intern"]),
+  google(["intern", "associate product marketing manager", "associate product manager", "product marketing intern"]),
   meta(["intern"]),
   amazon(["marketing intern", "product manager intern", "MBA intern"]),
   tiktok(["marketing", "product", "growth", "strategy"]),
