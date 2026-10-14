@@ -1,5 +1,6 @@
 import { sources } from "./companies.js";
-import { dedupeMatchedJobs } from "./dedupe.js";
+import { dedupeMatchedJobs, suppressListCopiesOfRejectedDirectJobs } from "./dedupe.js";
+import { filterPriorityJobsByDescription } from "./descriptions.js";
 import { classify } from "./filter.js";
 import { dmUser, postText, postToSlack } from "./slack.js";
 import { buildSnapshot, saveSnapshot } from "./snapshot.js";
@@ -58,7 +59,10 @@ async function main(): Promise<void> {
   const rejected = new Map<string, number>();
   let matched = 0;
 
-  for (const job of jobs) {
+  const candidates = suppressListCopiesOfRejectedDirectJobs(jobs, (job) =>
+    classify(job, { now, allowNonUS: ALLOW_NON_US }),
+  );
+  for (const job of candidates) {
     const k = key(job.source, job.id);
     const verdict = classify(job, { now, allowNonUS: ALLOW_NON_US });
     if (!verdict.ok) {
@@ -69,7 +73,15 @@ async function main(): Promise<void> {
     open.push(verdict.job);
   }
 
-  const currentJobs = dedupeMatchedJobs(open);
+  const descriptions = await filterPriorityJobsByDescription(dedupeMatchedJobs(open));
+  const currentJobs = descriptions.jobs;
+  for (const { job, sentence } of descriptions.rejected) {
+    console.log(
+      `  [graduate-degree only (description)] ${job.company} — ${job.title}: ${sentence}`,
+    );
+  }
+  if (VERBOSE && descriptions.fetchFailures > 0)
+    console.error(`description fetch failed for ${descriptions.fetchFailures} priority jobs; keeping them`);
   const fresh: MatchedJob[] = [];
   for (const job of currentJobs) {
     const k = key(job.source, job.id);

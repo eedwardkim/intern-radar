@@ -11,14 +11,17 @@ const INTERN_RE = /\b(intern|interns|internship|internships|co-?op|summer analys
 
 const CORE_RE: [RegExp, string][] = [
   [/\bproduct marketing\b|\bpmm\b|\bapmm\b/i, "product marketing"],
-  [/\b(associate )?product manag(er|ement)\b|\bapm\b|\bproduct intern\b/i, "product management"],
+  [/\bbusiness (?:undergrad(?:uate)?|student) intern(?:ship)?\b|\bbusiness intern(?:ship)? program\b|\bmarketing (?:rotation|leadership|aspire)\b|\bbrand management intern/i, "marketing program"],
+  [/\bbusiness\b.*\bundergrad(?:uate)?\s+internships?\b/i, "marketing program"],
   [/\bgo[- ]to[- ]market\b|\bgtm\b/i, "go-to-market"],
-  [/\bgrowth\b/i, "growth"],
+  [/^(?!.*\b(?:product manag|apm\b)).*(?:\bmarketing\b|\bcampaign\b|\bdemand gen)/i, "marketing"],
+  [/\bsocial media\b|\bcontent (?:creator|creation|marketing|strategy|production)\b|\binfluencer\b|\blifecycle marketing\b/i, "marketing"],
+  [/^(?!.*\b(?:product manag|apm\b)).*\bbrand\b/i, "brand"],
+  [/^(?!.*\b(?:product manag|apm\b)).*\bgrowth\b/i, "growth"],
 ];
 
 const ADJACENT_RE: [RegExp, string][] = [
-  [/\bmarketing\b|\bcampaign\b|\bdemand gen/i, "marketing"],
-  [/\bbrand\b/i, "brand"],
+  [/\b(associate )?product manag(er|ement)\b|\bapm\b|\bproduct intern\b/i, "product management"],
   [/\bcommunications?\b|\bcomms\b|\bpublic relations\b|\bpr\b/i, "communications"],
   [/\bbusiness development\b|\bbizdev\b|\bpartnerships?\b/i, "business development"],
   [/\bstrategy( & | and )operations\b|\bbizops\b|\bbusiness operations\b|\bstrategy\b/i, "strategy & ops"],
@@ -29,21 +32,24 @@ const ADJACENT_RE: [RegExp, string][] = [
   [/\bfounder'?s? (associate|office)\b|\bchief of staff\b/i, "founder's office"],
 ];
 
+const SENIOR_ASSOCIATE_RE = /\bsenior associate\b|\bsr\.?\s+associate\b/i;
+const GRADUATE_DEGREE_RE =
+  /\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b/i;
+const UNDERGRAD_INDICATOR_RE =
+  /\b(?:bs|ba|b\.s\.?|b\.a\.?|bachelor'?s?|undergrad(?:uate)?)\b/i;
+
 /** Roles that are "internships" in name only. */
 const REJECT_RE: [RegExp, string][] = [
   [/\bnew[- ]grad(uate)?s?\b|\brecent grad(uate)?s?\b|\bearly career\b|\bentry[- ]level\b/i, "new grad"],
-  [
-    /\bmba\b|\bms\b|\bphd\b|\bph\.?\s*d\b|\bmaster'?s?\b|\bgraduate (student|intern)\b|\bdoctoral\b|\bsenior associate\b|\bsr\.?\s+associate\b/i,
-    "graduate-degree only",
-  ],
+  [SENIOR_ASSOCIATE_RE, "graduate-degree only"],
+  [GRADUATE_DEGREE_RE, "graduate-degree only"],
   [/\byear[- ]round\b/i, "year-round"],
   [/\bugc\b|user[- ]generated/i, "UGC"],
-  [/\bcontent creator\b|\bcreator\b|\binfluencer\b/i, "creator/influencer"],
+  [/^(?!.*\bcontent creator\b).*\bcreator\b/i, "creator"],
   [/\bambassador\b|\bcampus rep\b|\bstudent rep\b/i, "ambassador"],
   [/\bvideo (editor|editing)\b|\bvideographer\b|\bphotograph/i, "video/photo"],
   [/\bunpaid\b|\bvolunteer\b|\bcommission[- ]only\b|\bequity[- ]only\b/i, "unpaid"],
   [/\btiktok (creator|talent)\b|\bon[- ]camera\b|\btalent\b/i, "on-camera talent"],
-  [/\bsocial media (intern|assistant|coordinator)\b/i, "social media grunt work"],
   [/\bcopywrit/i, "copywriting"],
   [/\bgraphic design/i, "graphic design"],
   [/\bsdr\b|\bsales development\b|\baccount development\b/i, "SDR"],
@@ -102,7 +108,11 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 
   if (!INTERN_RE.test(title)) return { ok: false, why: "not an internship" };
 
-  for (const [re, why] of REJECT_RE) if (re.test(title)) return { ok: false, why };
+  const hasUndergradIndicator = UNDERGRAD_INDICATOR_RE.test(title);
+  for (const [re, why] of REJECT_RE) {
+    if (re === GRADUATE_DEGREE_RE && hasUndergradIndicator) continue;
+    if (re.test(title)) return { ok: false, why };
+  }
 
   if (LIST_SOURCE_IDS.has(job.source) && !isVettedEmployer(job.company))
     return { ok: false, why: "unvetted employer (list source)" };
@@ -138,8 +148,9 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 function matchRole(title: string): { tier: Tier; reason: string } | { reject: string } | undefined {
   if (/\bdata scientist\b/i.test(title) && !/\bproduct manag(er|ement)\b/i.test(title))
     return { reject: "data science" };
-  const productRoleException = /\bproduct manag(er|ement)\b|\bproduct marketing\b|\bpmm\b|\bapmm\b|\bapm\b/i.test(title);
-  if (!productRoleException) {
+  const roleException =
+    /\bproduct manag(er|ement)\b|\bproduct marketing\b|\bpmm\b|\bapmm\b|\bapm\b|\btechnical marketing\b/i.test(title);
+  if (!roleException) {
     for (const [re, reject] of TECHNICAL_RE) if (re.test(title)) return { reject };
   }
   for (const [re, reason] of CORE_RE) if (re.test(title)) return { tier: "core", reason };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dedupeMatchedJobs, normalizeJobUrl } from "./dedupe.js";
+import { classify } from "./filter.js";
+import { dedupeMatchedJobs, normalizeJobUrl, suppressListCopiesOfRejectedDirectJobs } from "./dedupe.js";
 import type { MatchedJob } from "./types.js";
 
 const job = (source: string, id: string, title: string, url: string): MatchedJob => ({
@@ -105,5 +106,56 @@ describe("dedupeMatchedJobs", () => {
     const second = job("ashby", "b", "New title", "https://example.com/jobs?gh_jid=456");
 
     expect(dedupeMatchedJobs([first, second])).toHaveLength(2);
+  });
+});
+
+describe("suppressListCopiesOfRejectedDirectJobs", () => {
+  it("drops TikTok list copies when the direct postings are MBA-only", () => {
+    const direct = [
+      {
+        ...job(
+          "tiktok",
+          "7676283436713593093",
+          "Product Manager Intern (Content and Service Ads) - 2027 Summer (MBA)",
+          "https://www.lifeattiktok.com/search/7676283436713593093",
+        ),
+        company: "TikTok",
+      },
+      {
+        ...job(
+          "tiktok",
+          "7669927344569764101",
+          "Product Operations Intern (TikTok Shop Apps and API) - 2027 Summer (MBA)",
+          "https://www.lifeattiktok.com/search/7669927344569764101",
+        ),
+        company: "TikTok",
+      },
+    ];
+    const copies = direct.map((posting) => ({
+      ...posting,
+      source: "jobright",
+      title: posting.title.replace(" (MBA)", ""),
+      url: `${posting.url}?utm_source=jobright`,
+    }));
+    const unrelatedListCopy = {
+      ...copies[0]!,
+      id: "unrelated",
+      title: "Product Manager Intern, Summer 2027",
+      url: "https://www.lifeattiktok.com/search/7669927344569764102",
+    };
+    const all = [...copies, ...direct, unrelatedListCopy];
+
+    for (const posting of direct) {
+      expect(classify(posting, { now: new Date("2026-09-17T00:00:00Z") })).toEqual({
+        ok: false,
+        why: "graduate-degree only",
+      });
+    }
+
+    expect(
+      suppressListCopiesOfRejectedDirectJobs(all, (posting) =>
+        classify(posting, { now: new Date("2026-09-17T00:00:00Z") }),
+      ),
+    ).toEqual([...direct, unrelatedListCopy]);
   });
 });

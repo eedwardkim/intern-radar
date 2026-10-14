@@ -26,6 +26,7 @@ export function greenhouse(company: string, board: string): Source {
         url: j.absolute_url,
         location: j.location?.name,
         postedAt: j.first_published ?? j.updated_at,
+        greenhouseBoard: board,
       }));
     },
   };

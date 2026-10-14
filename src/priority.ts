@@ -155,12 +155,11 @@ const VETTED_COMPANIES = new Set([
 
 const PRIORITY_REASONS = new Set([
   "product marketing",
-  "product management",
+  "marketing program",
   "go-to-market",
-  "growth",
   "marketing",
   "brand",
-  "product-adjacent",
+  "growth",
 ]);
 
 export function normalizeCompany(company: string): string {

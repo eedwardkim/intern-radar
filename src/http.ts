@@ -27,7 +27,7 @@ async function withDomainSlot<T>(url: string, fn: () => Promise<T>): Promise<T> 
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchOk(url: string, init: RequestInit, accept?: string): Promise<Response> {
+async function fetchOk(url: string, init: RequestInit, accept?: string, timeoutMs = 20_000): Promise<Response> {
   return withDomainSlot(url, async () => {
     let lastErr: unknown;
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
@@ -36,7 +36,7 @@ async function fetchOk(url: string, init: RequestInit, accept?: string): Promise
         res = await fetch(url, {
           ...init,
           headers: { ...(accept ? { accept } : {}), "user-agent": UA, ...(init.headers ?? {}) },
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (err) {
         lastErr = err;
@@ -55,8 +55,8 @@ async function fetchOk(url: string, init: RequestInit, accept?: string): Promise
   });
 }
 
-export async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetchOk(url, init, "application/json");
+export async function getJson<T>(url: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<T> {
+  const res = await fetchOk(url, init, "application/json", timeoutMs);
   return (await res.json()) as T;
 }
 
@@ -68,7 +68,7 @@ export async function postJson<T>(url: string, body: unknown, headers: Record<st
   });
 }
 
-export async function getText(url: string, init: RequestInit = {}): Promise<string> {
-  const res = await fetchOk(url, init);
+export async function getText(url: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<string> {
+  const res = await fetchOk(url, init, undefined, timeoutMs);
   return res.text();
 }
