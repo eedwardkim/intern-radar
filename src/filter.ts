@@ -148,8 +148,9 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
 function matchRole(title: string): { tier: Tier; reason: string } | { reject: string } | undefined {
   if (/\bdata scientist\b/i.test(title) && !/\bproduct manag(er|ement)\b/i.test(title))
     return { reject: "data science" };
-  const productRoleException = /\bproduct manag(er|ement)\b|\bproduct marketing\b|\bpmm\b|\bapmm\b|\bapm\b/i.test(title);
-  if (!productRoleException) {
+  const roleException =
+    /\bproduct manag(er|ement)\b|\bproduct marketing\b|\bpmm\b|\bapmm\b|\bapm\b|\btechnical marketing\b/i.test(title);
+  if (!roleException) {
     for (const [re, reject] of TECHNICAL_RE) if (re.test(title)) return { reject };
   }
   for (const [re, reason] of CORE_RE) if (re.test(title)) return { tier: "core", reason };

@@ -259,6 +259,31 @@ describe("classify", () => {
     expect(pmt.ok && pmt.job.priority).toBe(false);
   });
 
+  it("classifies technical marketing roles without admitting other technical roles", () => {
+    const nvidia = verdict("Enterprise Platform Technical Marketing Engineer Intern - Summer 2027", {
+      id: "JR2025907",
+      company: "NVIDIA",
+      source: "workday",
+      url: "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Enterprise-Platform-Technical-Marketing-Engineer-Intern---Summer-2027_JR2025907",
+      location: "US, CA, Santa Clara",
+      postedAt: "2026-10-13T09:50:21.596Z",
+    });
+    expect(nvidia.ok).toBe(true);
+    if (nvidia.ok) {
+      expect(nvidia.job.tier).toBe("core");
+      expect(nvidia.job.reason).toBe("marketing");
+      expect(nvidia.job.priority).toBe(true);
+    }
+    expect(verdict("Software Engineer Intern, Marketing Platform")).toEqual({
+      ok: false,
+      why: "engineering",
+    });
+    expect(verdict("Marketing Data Scientist Intern")).toEqual({
+      ok: false,
+      why: "data science",
+    });
+  });
+
   it("rejects new-grad and graduate-degree-only roles", () => {
     expect(verdict("Product Manager, New Grad 2027 Intern")).toEqual({ ok: false, why: "new grad" });
     expect(verdict("Product Growth Intern (MBA), Summer 2027")).toEqual({
