@@ -1,0 +1,53 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { classify } from "../filter.js";
+import { eightfoldSitemap, parseJobPosting } from "./eightfold-sitemap.js";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("reads internship job data from the official sitemap and skips non-internship URLs", async () => {
+  const origin = "https://careers.qualcomm.com";
+  const url = `${origin}/careers/job/123-product-management-internship?domain=qualcomm.com&src=sitemap`;
+  const sitemap = `<urlset>
+    <url><loc>${url.replace("&", "&amp;")}</loc></url>
+    <url><loc>${origin}/careers/job/456-full-time-product-manager</loc></url>
+    <url><loc>https://other.example/careers/job/789-marketing-internship</loc></url>
+  </urlset>`;
+  const job = {
+    "@type": "JobPosting",
+    title: "Product Management Internship - Summer 2027",
+    datePosted: "2026-09-18T00:00:00",
+    jobLocation: [{
+      address: { addressLocality: "San Diego", addressRegion: "CA,US", addressCountry: { name: "US" } },
+    }],
+  };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(sitemap))
+    .mockResolvedValueOnce(new Response(`<script type="application/ld+json">${JSON.stringify(job)}</script>`));
+  vi.stubGlobal("fetch", fetch);
+
+  await expect(eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch()).resolves.toEqual([{
+    id: "123",
+    source: "eightfold",
+    company: "Qualcomm",
+    title: job.title,
+    url,
+    location: "San Diego, CA, United States",
+    postedAt: "2026-09-18T00:00:00.000Z",
+  }]);
+  expect(fetch.mock.calls.map(([input]) => input)).toEqual([
+    `${origin}/careers/sitemap.xml?domain=qualcomm.com`,
+    url,
+  ]);
+});
+
+it("expands country codes so international internships do not pass the US filter", () => {
+  const url = "https://careers.qualcomm.com/careers/job/123-business-development-intern";
+  const html = `<script type="application/ld+json">{
+    "@type": "JobPosting",
+    "title": "Business Development Intern",
+    "jobLocation": {"address": {"addressLocality": "México D.F.", "addressRegion": "CDMX", "addressCountry": "MX"}}
+  }</script>`;
+  const job = parseJobPosting(html, url, "Qualcomm");
+  expect(job?.location).toBe("México D.F., CDMX, Mexico");
+  expect(classify(job!)).toEqual({ ok: false, why: "non-US" });
+});

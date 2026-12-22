@@ -115,6 +115,10 @@ const BLOCKED_EMPLOYERS = new Set(
 );
 
 const EXTRA_VETTED_COMPANIES = [
+  "Abnormal Security",
+  "Latch",
+  "Levels",
+  "Udemy",
   "Microsoft",
   "Uber",
   "Rippling",

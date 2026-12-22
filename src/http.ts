@@ -5,6 +5,8 @@ const RETRIES = 3;
 
 /** Max in-flight requests per second-level domain (myworkdayjobs.com rate-limits per client). */
 const PER_DOMAIN_LIMIT = 6;
+const WORKDAY_DOMAIN_LIMIT = 2;
+const MAX_RETRY_DELAY_MS = 10_000;
 const inflight = new Map<string, { active: number; queue: (() => void)[] }>();
 
 function domainOf(url: string): string {
@@ -15,17 +17,28 @@ async function withDomainSlot<T>(url: string, fn: () => Promise<T>): Promise<T> 
   const d = domainOf(url);
   let slot = inflight.get(d);
   if (!slot) inflight.set(d, (slot = { active: 0, queue: [] }));
-  if (slot.active >= PER_DOMAIN_LIMIT) await new Promise<void>((r) => slot!.queue.push(r));
-  slot.active++;
+  const limit = d === "myworkdayjobs.com" || d === "myworkdaysite.com" ? WORKDAY_DOMAIN_LIMIT : PER_DOMAIN_LIMIT;
+  if (slot.active >= limit) {
+    await new Promise<void>((r) => slot!.queue.push(r));
+  } else {
+    slot.active++;
+  }
   try {
     return await fn();
   } finally {
-    slot.active--;
-    slot.queue.shift()?.();
+    const next = slot.queue.shift();
+    if (next) next();
+    else slot.active--;
   }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function retryAfterMs(value: string | null): number {
+  if (!value) return 0;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) ? Math.max(0, seconds * 1000) : Math.max(0, Date.parse(value) - Date.now());
+}
 
 async function fetchOk(url: string, init: RequestInit, accept?: string, timeoutMs = 20_000): Promise<Response> {
   return withDomainSlot(url, async () => {
@@ -43,12 +56,16 @@ async function fetchOk(url: string, init: RequestInit, accept?: string, timeoutM
       }
       if (res?.ok) return res;
       if (res) {
-        lastErr = new Error(`${res.status} ${res.statusText} for ${url}`);
+        const challenge = res.headers.get("cf-mitigated") === "challenge";
+        lastErr = new Error(`${res.status} ${res.statusText}${challenge ? " (bot challenge)" : ""} for ${url}`);
+        await res.body?.cancel();
+        if (challenge) throw lastErr;
         if (res.status !== 429 && res.status < 500) throw lastErr;
       }
       if (attempt < RETRIES) {
-        const retryAfter = Number(res?.headers.get("retry-after"));
-        await sleep(retryAfter > 0 ? retryAfter * 1000 : 1500 * 2 ** attempt + Math.random() * 500);
+        const retryAfter = retryAfterMs(res?.headers.get("retry-after") ?? null);
+        if (retryAfter > MAX_RETRY_DELAY_MS) throw lastErr;
+        await sleep(retryAfter > 0 ? retryAfter : 1500 * 2 ** attempt + Math.random() * 500);
       }
     }
     throw lastErr;
