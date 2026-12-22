@@ -78,7 +78,10 @@ it.each([
   vi.stubGlobal("fetch", fetch);
 
   const scan = expect(eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch())
-    .rejects.toThrow(String(status));
+    .rejects.toMatchObject({
+      message: expect.stringContaining(String(status)),
+      jobs: [expect.objectContaining({ url: pages[0] })],
+    });
   await vi.runAllTimersAsync();
   await scan;
   expect(fetch).not.toHaveBeenCalledWith(pages[5], expect.anything());

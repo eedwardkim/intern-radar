@@ -4,7 +4,7 @@ import type { RawJob, Source } from "../types.js";
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 
 export class IncompleteSitemapScanError extends Error {
-  constructor(cause: HttpResponseError) {
+  constructor(cause: HttpResponseError, readonly jobs: RawJob[]) {
     super(cause.message, { cause });
   }
 }
@@ -91,8 +91,9 @@ export function eightfoldSitemap(company: string, host: string, domain: string):
           }
         }
       }));
-      if (throttleError) throw new IncompleteSitemapScanError(throttleError);
-      return jobs.sort((a, b) => a.id.localeCompare(b.id));
+      jobs.sort((a, b) => a.id.localeCompare(b.id));
+      if (throttleError) throw new IncompleteSitemapScanError(throttleError, jobs);
+      return jobs;
     },
   };
 }

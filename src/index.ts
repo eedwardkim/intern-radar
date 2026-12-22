@@ -42,7 +42,10 @@ async function fetchAll(): Promise<{ jobs: RawJob[]; failures: string[]; incompl
       jobs.push(...r.value);
       if (VERBOSE) console.log(`${name}: ${r.value.length}`);
     } else {
-      if (r.reason instanceof IncompleteSitemapScanError) incompleteSitemap = true;
+      if (r.reason instanceof IncompleteSitemapScanError) {
+        jobs.push(...r.reason.jobs);
+        incompleteSitemap = true;
+      }
       failures.push(`${name}: ${(r.reason as Error).message}`);
     }
   });
