@@ -1,4 +1,4 @@
-import { getText } from "../http.js";
+import { getText, HttpResponseError } from "../http.js";
 import type { RawJob, Source } from "../types.js";
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
@@ -71,14 +71,17 @@ export function eightfoldSitemap(company: string, host: string, domain: string):
       }))];
       const jobs: RawJob[] = [];
       let next = 0;
+      let throttled = false;
       await Promise.all(Array.from({ length: 4 }, async () => {
-        while (next < urls.length) {
+        while (!throttled && next < urls.length) {
           const url = urls[next++]!;
           try {
             const job = parseJobPosting(await getText(url), url, company);
             if (job) jobs.push(job);
-          } catch {
-            continue;
+          } catch (error) {
+            if (error instanceof HttpResponseError && (error.status === 429 || error.challenge)) {
+              throttled = true;
+            }
           }
         }
       }));

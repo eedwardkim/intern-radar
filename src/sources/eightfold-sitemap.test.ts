@@ -2,7 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { classify } from "../filter.js";
 import { eightfoldSitemap, parseJobPosting } from "./eightfold-sitemap.js";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 it("reads internship job data from the official sitemap and skips non-internship URLs", async () => {
   const origin = "https://careers.qualcomm.com";
@@ -54,6 +57,31 @@ it("keeps a healthy job when another sitemap job page returns 404", async () => 
 
   const jobs = await eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch();
   expect(jobs.map((job) => job.url)).toEqual([healthy]);
+});
+
+it.each([
+  { status: 429, headers: new Headers({ "retry-after": "10" }), attempts: 4 },
+  { status: 403, headers: new Headers({ "cf-mitigated": "challenge" }), attempts: 1 },
+])("keeps collected jobs without starting more pages after HTTP $status throttling", async ({ status, headers, attempts }) => {
+  vi.useFakeTimers();
+  const origin = "https://careers.qualcomm.com";
+  const sitemapUrl = `${origin}/careers/sitemap.xml?domain=qualcomm.com`;
+  const pages = Array.from({ length: 6 }, (_, i) => `${origin}/careers/job/${i + 1}-marketing-internship`);
+  const sitemap = `<urlset>${pages.map((url) => `<url><loc>${url}</loc></url>`).join("")}</urlset>`;
+  const fetch = vi.fn(async (url: string) => {
+    if (url === sitemapUrl) return new Response(sitemap);
+    if (url === pages[0] || url === pages[5]) {
+      return new Response('<script type="application/ld+json">{"@type":"JobPosting","title":"Marketing Intern"}</script>');
+    }
+    return new Response(null, { status, headers });
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  const scan = eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch();
+  await vi.runAllTimersAsync();
+  expect((await scan).map((job) => job.url)).toEqual([pages[0]]);
+  expect(fetch).not.toHaveBeenCalledWith(pages[5], expect.anything());
+  expect(fetch.mock.calls.filter(([url]) => url === pages[1])).toHaveLength(attempts);
 });
 
 it("expands country codes so international internships do not pass the US filter", () => {

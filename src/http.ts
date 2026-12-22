@@ -9,6 +9,12 @@ const WORKDAY_DOMAIN_LIMIT = 2;
 const MAX_RETRY_DELAY_MS = 10_000;
 const inflight = new Map<string, { active: number; queue: (() => void)[] }>();
 
+export class HttpResponseError extends Error {
+  constructor(readonly status: number, statusText: string, readonly challenge: boolean, url: string) {
+    super(`${status} ${statusText}${challenge ? " (bot challenge)" : ""} for ${url}`);
+  }
+}
+
 function domainOf(url: string): string {
   return new URL(url).hostname.split(".").slice(-2).join(".");
 }
@@ -57,7 +63,7 @@ async function fetchOk(url: string, init: RequestInit, accept?: string, timeoutM
       if (res?.ok) return res;
       if (res) {
         const challenge = res.headers.get("cf-mitigated") === "challenge";
-        lastErr = new Error(`${res.status} ${res.statusText}${challenge ? " (bot challenge)" : ""} for ${url}`);
+        lastErr = new HttpResponseError(res.status, res.statusText, challenge, url);
         await res.body?.cancel();
         if (challenge) throw lastErr;
         if (res.status !== 429 && res.status < 500) throw lastErr;
