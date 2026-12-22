@@ -4,6 +4,7 @@ import { filterPriorityJobsByDescription } from "./descriptions.js";
 import { classify } from "./filter.js";
 import { dmUser, postText, postToSlack } from "./slack.js";
 import { buildSnapshot, saveSnapshot } from "./snapshot.js";
+import { IncompleteSitemapScanError } from "./sources/eightfold-sitemap.js";
 import { fingerprint, key, loadState, saveState } from "./state.js";
 import type { MatchedJob, RawJob } from "./types.js";
 
@@ -18,7 +19,7 @@ const SLACK_USER_ID = process.env.SLACK_USER_ID;
 const OPEN_PATH = process.env.OPEN_PATH ?? "state/open.json";
 const FETCH_CONCURRENCY = 32;
 
-async function fetchAll(): Promise<{ jobs: RawJob[]; failures: string[] }> {
+async function fetchAll(): Promise<{ jobs: RawJob[]; failures: string[]; incompleteSitemap: boolean }> {
   const results: PromiseSettledResult<RawJob[]>[] = new Array(sources.length);
   let next = 0;
   await Promise.all(
@@ -34,16 +35,18 @@ async function fetchAll(): Promise<{ jobs: RawJob[]; failures: string[] }> {
   );
   const jobs: RawJob[] = [];
   const failures: string[] = [];
+  let incompleteSitemap = false;
   results.forEach((r, i) => {
     const name = sources[i]?.name ?? String(i);
     if (r.status === "fulfilled") {
       jobs.push(...r.value);
       if (VERBOSE) console.log(`${name}: ${r.value.length}`);
     } else {
+      if (r.reason instanceof IncompleteSitemapScanError) incompleteSitemap = true;
       failures.push(`${name}: ${(r.reason as Error).message}`);
     }
   });
-  return { jobs, failures };
+  return { jobs, failures, incompleteSitemap };
 }
 
 async function main(): Promise<void> {
@@ -52,7 +55,7 @@ async function main(): Promise<void> {
   const coldStart = Object.keys(state.seen).length === 0;
   const now = new Date();
 
-  const { jobs, failures } = await fetchAll();
+  const { jobs, failures, incompleteSitemap } = await fetchAll();
   for (const f of failures) console.error(`source failed — ${f}`);
 
   const open: MatchedJob[] = [];
@@ -125,7 +128,11 @@ async function main(): Promise<void> {
   }
 
   if (!DRY_RUN || process.env.OPEN_PATH) {
-    await saveSnapshot(buildSnapshot(currentJobs, state.seen, now), OPEN_PATH);
+    if (incompleteSitemap) {
+      console.log("Keeping the previous open snapshot because a sitemap scan was throttled");
+    } else {
+      await saveSnapshot(buildSnapshot(currentJobs, state.seen, now), OPEN_PATH);
+    }
   }
   state.lastRun = now.toISOString();
   if (!DRY_RUN) await saveState(state);

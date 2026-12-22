@@ -62,7 +62,7 @@ it("keeps a healthy job when another sitemap job page returns 404", async () => 
 it.each([
   { status: 429, headers: new Headers({ "retry-after": "10" }), attempts: 4 },
   { status: 403, headers: new Headers({ "cf-mitigated": "challenge" }), attempts: 1 },
-])("keeps collected jobs without starting more pages after HTTP $status throttling", async ({ status, headers, attempts }) => {
+])("rejects without starting more pages after HTTP $status throttling", async ({ status, headers, attempts }) => {
   vi.useFakeTimers();
   const origin = "https://careers.qualcomm.com";
   const sitemapUrl = `${origin}/careers/sitemap.xml?domain=qualcomm.com`;
@@ -77,9 +77,10 @@ it.each([
   });
   vi.stubGlobal("fetch", fetch);
 
-  const scan = eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch();
+  const scan = expect(eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch())
+    .rejects.toThrow(String(status));
   await vi.runAllTimersAsync();
-  expect((await scan).map((job) => job.url)).toEqual([pages[0]]);
+  await scan;
   expect(fetch).not.toHaveBeenCalledWith(pages[5], expect.anything());
   expect(fetch.mock.calls.filter(([url]) => url === pages[1])).toHaveLength(attempts);
 });

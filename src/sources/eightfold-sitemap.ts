@@ -3,6 +3,12 @@ import type { RawJob, Source } from "../types.js";
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 
+export class IncompleteSitemapScanError extends Error {
+  constructor(cause: HttpResponseError) {
+    super(cause.message, { cause });
+  }
+}
+
 interface PostalAddress {
   addressLocality?: string;
   addressRegion?: string;
@@ -71,20 +77,21 @@ export function eightfoldSitemap(company: string, host: string, domain: string):
       }))];
       const jobs: RawJob[] = [];
       let next = 0;
-      let throttled = false;
+      let throttleError: HttpResponseError | undefined;
       await Promise.all(Array.from({ length: 4 }, async () => {
-        while (!throttled && next < urls.length) {
+        while (!throttleError && next < urls.length) {
           const url = urls[next++]!;
           try {
             const job = parseJobPosting(await getText(url), url, company);
             if (job) jobs.push(job);
           } catch (error) {
             if (error instanceof HttpResponseError && (error.status === 429 || error.challenge)) {
-              throttled = true;
+              throttleError ??= error;
             }
           }
         }
       }));
+      if (throttleError) throw new IncompleteSitemapScanError(throttleError);
       return jobs.sort((a, b) => a.id.localeCompare(b.id));
     },
   };
