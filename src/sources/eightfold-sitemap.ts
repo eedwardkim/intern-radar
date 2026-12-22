@@ -74,8 +74,12 @@ export function eightfoldSitemap(company: string, host: string, domain: string):
       await Promise.all(Array.from({ length: 4 }, async () => {
         while (next < urls.length) {
           const url = urls[next++]!;
-          const job = parseJobPosting(await getText(url), url, company);
-          if (job) jobs.push(job);
+          try {
+            const job = parseJobPosting(await getText(url), url, company);
+            if (job) jobs.push(job);
+          } catch {
+            continue;
+          }
         }
       }));
       return jobs.sort((a, b) => a.id.localeCompare(b.id));

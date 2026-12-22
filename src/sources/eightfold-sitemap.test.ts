@@ -40,6 +40,22 @@ it("reads internship job data from the official sitemap and skips non-internship
   ]);
 });
 
+it("keeps a healthy job when another sitemap job page returns 404", async () => {
+  const origin = "https://careers.qualcomm.com";
+  const stale = `${origin}/careers/job/123-marketing-internship`;
+  const healthy = `${origin}/careers/job/456-marketing-internship`;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === stale) return new Response(null, { status: 404 });
+    if (url === healthy) {
+      return new Response('<script type="application/ld+json">{"@type":"JobPosting","title":"Marketing Intern"}</script>');
+    }
+    return new Response(`<urlset><url><loc>${stale}</loc></url><url><loc>${healthy}</loc></url></urlset>`);
+  }));
+
+  const jobs = await eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com").fetch();
+  expect(jobs.map((job) => job.url)).toEqual([healthy]);
+});
+
 it("expands country codes so international internships do not pass the US filter", () => {
   const url = "https://careers.qualcomm.com/careers/job/123-business-development-intern";
   const html = `<script type="application/ld+json">{
