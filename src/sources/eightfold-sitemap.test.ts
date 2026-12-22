@@ -64,6 +64,17 @@ it("expands country codes so international internships do not pass the US filter
     "jobLocation": {"address": {"addressLocality": "México D.F.", "addressRegion": "CDMX", "addressCountry": "MX"}}
   }</script>`;
   const job = parseJobPosting(html, url, "Qualcomm");
-  expect(job?.location).toBe("México D.F., CDMX, Mexico");
+  expect(job?.location).toBe("México D.F., Mexico");
+  expect(classify(job!)).toEqual({ ok: false, why: "non-US" });
+});
+
+it("does not mistake Tamil Nadu's region code for a US state", () => {
+  const url = "https://careers.qualcomm.com/careers/job/123-business-development-intern";
+  const html = `<script type="application/ld+json">{
+    "@type": "JobPosting",
+    "title": "Business Development Intern",
+    "jobLocation": {"address": {"addressLocality": "Chennai", "addressRegion": "TN", "addressCountry": "IN"}}
+  }</script>`;
+  const job = parseJobPosting(html, url, "Qualcomm");
   expect(classify(job!)).toEqual({ ok: false, why: "non-US" });
 });

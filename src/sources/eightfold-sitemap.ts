@@ -36,7 +36,7 @@ export function parseJobPosting(html: string, url: string, company: string): Raw
       const region = countryCode && address.addressRegion?.endsWith(`,${countryCode}`)
         ? address.addressRegion.slice(0, -countryCode.length - 1)
         : address.addressRegion;
-      const location = [address.addressLocality, region, country].filter(Boolean).join(", ");
+      const location = [address.addressLocality, country === "United States" ? region : undefined, country].filter(Boolean).join(", ");
       return location ? [location] : [];
     });
     const datePosted = posting.datePosted ?? "";
