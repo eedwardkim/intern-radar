@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildMessages, dmUser } from "./slack.js";
+import { buildMessages, dmUser, postToChannel } from "./slack.js";
 import type { MatchedJob } from "./types.js";
 
 const job = (company: string, tier: MatchedJob["tier"], priority: boolean): MatchedJob => ({
@@ -86,5 +86,22 @@ describe("dmUser", () => {
       new Response(JSON.stringify({ ok: false, error: "x" }), { status: 200, headers: { "content-type": "application/json" } }),
     );
     await expect(dmUser("token", "U1", [job("Google", "core", true)])).rejects.toThrow("x");
+  });
+});
+
+describe("postToChannel", () => {
+  it("posts the job blocks to the channel with the mention", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+    await postToChannel("token", "C1", [job("Google", "core", true)], "U1");
+
+    const body = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body)) as { channel: string; text: string; blocks: unknown };
+    expect(body.channel).toBe("C1");
+    expect(body.text).toContain("<@U1>");
+    expect(JSON.stringify(body.blocks)).toContain("Google");
+  });
+
+  it("rejects Slack API errors", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: false, error: "not_in_channel" })));
+    await expect(postToChannel("token", "C1", [job("Google", "core", true)])).rejects.toThrow("not_in_channel");
   });
 });

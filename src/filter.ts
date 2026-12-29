@@ -101,8 +101,31 @@ export interface FilterOptions {
 
 export type Verdict = { ok: true; job: MatchedJob } | { ok: false; why: string };
 
+export type RoleMatch = { tier: Tier; reason: string } | { reject: string } | undefined;
+
+/** The profile-specific half of filtering; internship, degree, season, and location rules are shared. */
+export interface ProfileRules {
+  isBlockedEmployer(company: string): boolean;
+  isVettedEmployer(company: string): boolean;
+  isPriority(company: string, reason: string): boolean;
+  matchRole(title: string): RoleMatch;
+  noMatch: string;
+}
+
+const MARKETING_RULES: ProfileRules = {
+  isBlockedEmployer,
+  isVettedEmployer,
+  isPriority,
+  matchRole,
+  noMatch: "not a marketing/product/GTM role",
+};
+
 export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
-  if (isBlockedEmployer(job.company)) return { ok: false, why: "blocked employer" };
+  return classifyWith(MARKETING_RULES, job, opts);
+}
+
+export function classifyWith(rules: ProfileRules, job: RawJob, opts: FilterOptions = {}): Verdict {
+  if (rules.isBlockedEmployer(job.company)) return { ok: false, why: "blocked employer" };
 
   const title = job.title.trim();
 
@@ -114,7 +137,7 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
     if (re.test(title)) return { ok: false, why };
   }
 
-  if (LIST_SOURCE_IDS.has(job.source) && !isVettedEmployer(job.company))
+  if (LIST_SOURCE_IDS.has(job.source) && !rules.isVettedEmployer(job.company))
     return { ok: false, why: "unvetted employer (list source)" };
 
   const seasonVerdict = checkSeason(title, job.description, opts.now);
@@ -135,17 +158,17 @@ export function classify(job: RawJob, opts: FilterOptions = {}): Verdict {
       return { ok: false, why: "non-US" };
   }
 
-  const match = matchRole(title);
-  if (!match) return { ok: false, why: "not a marketing/product/GTM role" };
+  const match = rules.matchRole(title);
+  if (!match) return { ok: false, why: rules.noMatch };
   if ("reject" in match) return { ok: false, why: match.reject };
 
   return {
     ok: true,
-    job: { ...job, tier: match.tier, reason: match.reason, priority: isPriority(job.company, match.reason) },
+    job: { ...job, tier: match.tier, reason: match.reason, priority: rules.isPriority(job.company, match.reason) },
   };
 }
 
-function matchRole(title: string): { tier: Tier; reason: string } | { reject: string } | undefined {
+function matchRole(title: string): RoleMatch {
   if (/\bdata scientist\b/i.test(title) && !/\bproduct manag(er|ement)\b/i.test(title))
     return { reject: "data science" };
   const roleException =

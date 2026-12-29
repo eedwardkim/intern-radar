@@ -68,6 +68,30 @@ export async function postToSlack(webhookUrl: string, jobs: MatchedJob[], mentio
   }
 }
 
+async function postMessage(token: string, body: object, what: string): Promise<void> {
+  const res = await fetch(`${SLACK_API}/chat.postMessage`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const response = (await res.json()) as { ok?: boolean; error?: string };
+  if (!res.ok || response.ok !== true) {
+    throw new Error(`Slack ${what} failed${response.error ? `: ${response.error}` : `: HTTP ${res.status}`}`);
+  }
+}
+
+export async function postToChannel(token: string, channel: string, jobs: MatchedJob[], mentionUserId?: string): Promise<void> {
+  for (const msg of buildMessages(jobs, mentionUserId)) await postMessage(token, { channel, ...msg }, "channel post");
+}
+
+export async function postTextToChannel(token: string, channel: string, text: string): Promise<void> {
+  await postMessage(token, { channel, text }, "channel post");
+}
+
 export async function dmUser(token: string, userId: string, jobs: MatchedJob[]): Promise<void> {
   const text = [
     `<@${userId}> Must-not-miss internship(s) just opened:`,
@@ -76,19 +100,7 @@ export async function dmUser(token: string, userId: string, jobs: MatchedJob[]):
         `• *${esc(j.company)}* — <${j.url}|${esc(j.title)}>${j.location ? ` (${esc(j.location)})` : ""}`,
     ),
   ].join("\n");
-  const res = await fetch(`${SLACK_API}/chat.postMessage`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ channel: userId, text }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const response = (await res.json()) as { ok?: boolean; error?: string };
-  if (!res.ok || response.ok !== true) {
-    throw new Error(`Slack DM failed${response.error ? `: ${response.error}` : `: HTTP ${res.status}`}`);
-  }
+  await postMessage(token, { channel: userId, text }, "DM");
 }
 
 export async function postText(webhookUrl: string, text: string): Promise<void> {
