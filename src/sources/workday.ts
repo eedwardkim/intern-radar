@@ -39,7 +39,14 @@ function parsePostedOn(text: string | undefined): string | undefined {
  * `site` like "NVIDIAExternalCareerSite". Workday sorts by relevance, so we run a couple of
  * targeted searches and page a bit into each rather than pulling the whole board.
  */
-export function workday(company: string, host: string, tenant: string, site: string, searches = ["intern"]): Source {
+export function workday(
+  company: string,
+  host: string,
+  tenant: string,
+  site: string,
+  searches = ["intern"],
+  maxResults = 200,
+): Source {
   const base = `https://${host}/wday/cxs/${tenant}/${site}/jobs`;
   return {
     name: `workday:${tenant}`,
@@ -47,7 +54,7 @@ export function workday(company: string, host: string, tenant: string, site: str
     async fetch(): Promise<RawJob[]> {
       const out = new Map<string, RawJob>();
       for (const searchText of searches) {
-        for (let offset = 0; offset < 200; offset += PAGE) {
+        for (let offset = 0; offset < maxResults; offset += PAGE) {
           const res = await postJson<WdResponse>(base, { appliedFacets: {}, limit: PAGE, offset, searchText });
           for (const p of res.jobPostings ?? []) {
             if (!p.externalPath || !p.title) continue;

@@ -11,6 +11,7 @@ vi.mock("./companies.js", () => ({
   DIRECT_COMPANIES: ["Qualcomm"],
   sources: [{ name: "eightfold:qualcomm.com", fetch: fetchSitemap }],
 }));
+vi.mock("./companies-orie.js", () => ({ ORIE_DIRECT_COMPANIES: [], orieSources: [] }));
 vi.mock("./snapshot.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./snapshot.js")>(),
   saveSnapshot: vi.fn(),
