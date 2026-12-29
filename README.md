@@ -1,8 +1,8 @@
 # intern-radar
 
 Polls ~330 employer career systems directly (Greenhouse, Lever, Ashby, Workday, Eightfold, plus
-Apple/Google/Meta/Amazon/TikTok/Netflix) for Spring/Summer APM / APMM / PMM / GTM / growth
-internships and saves every currently open match to `state/open.json`. Community lists (SimplifyJobs,
+Apple/Google/Meta/Amazon/TikTok/Netflix) for Spring/Summer and Fall 2027 APM / APMM / PMM / GTM /
+growth internships and saves every currently open match to `state/open.json`. Community lists (SimplifyJobs,
 Jobright) are included only as a safety net. Fresh matches are posted to the `#intern` Slack channel;
 must-not-miss roles at top-tier companies also @mention the user in the channel and are sent by DM.
 
