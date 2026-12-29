@@ -73,6 +73,20 @@ describe("classifyOrie", () => {
     expect(verdict(title).ok).toBe(false);
   });
 
+  it.each([
+    "Embodied AI Engineer Intern - Advanced Intelligence - Real-World Manufacturing",
+    "Manufacturing AI Engineering Intern",
+    "AI/ML Engineer Intern, Manufacturing",
+    "Artificial Intelligence Software Engineer Intern - Manufacturing",
+  ])("rejects AI engineer title %s despite manufacturing", (title) => {
+    expect(verdict(title)).toEqual({ ok: false, why: "software/ML" });
+  });
+
+  it("keeps ORIE roles that only mention AI", () => {
+    expect(verdict("Supply Chain AI Co-op")).toMatchObject({ ok: true, job: { reason: "supply chain" } });
+    expect(verdict("Industrial Engineering Intern - AI")).toMatchObject({ ok: true });
+  });
+
   it("applies the shared season and location rules", () => {
     expect(verdict("Supply Chain Intern, Summer 2026").ok).toBe(false);
     expect(verdict("Supply Chain Intern", { location: "London, United Kingdom" }).ok).toBe(false);

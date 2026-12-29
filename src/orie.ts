@@ -17,7 +17,7 @@ const OFF_FUNCTION_RE =
 const SALES_AND_OPERATIONS_PLANNING_RE = /\bsales (?:&|and) operations planning\b/gi;
 
 const SOFTWARE_RE =
-  /\bsoftware\b|\bswe\b|\bsde\b|\bdeveloper\b|\bfirmware\b|\bfull[- ]?stack\b|\bfront[- ]?end\b|\bback[- ]?end\b|\bdevops\b|\bmachine learning\b|\bml\b|\bdeep learning\b|\bllm\b/i;
+  /\bsoftware\b|\bswe\b|\bsde\b|\bdeveloper\b|\bfirmware\b|\bfull[- ]?stack\b|\bfront[- ]?end\b|\bback[- ]?end\b|\bdevops\b|\bmachine learning\b|\bml\b|\bdeep learning\b|\bllm\b|\bembodied (?:ai|intelligence)\b|\b(?:ai|artificial intelligence)(?:[ \/&-]+\w+){0,2}[ \/&-]+engineer(?:ing)?\b/i;
 
 const CORE_RE: [RegExp, string][] = [
   [
