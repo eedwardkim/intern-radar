@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { dmUser, postToSlack } from "./slack.js";
-import { saveState } from "./state.js";
+import { saveSnapshot } from "./snapshot.js";
+import { loadState, saveState } from "./state.js";
 
 const { fetchShared, fetchOrie } = vi.hoisted(() => ({ fetchShared: vi.fn(), fetchOrie: vi.fn() }));
 
@@ -13,7 +14,7 @@ vi.mock("./snapshot.js", async (importOriginal) => ({
 vi.mock("./slack.js", () => ({ postToSlack: vi.fn(), postToChannel: vi.fn(), dmUser: vi.fn(), postText: vi.fn() }));
 vi.mock("./state.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("./state.js")>(),
-  loadState: async () => ({ seen: {} }),
+  loadState: vi.fn(),
   saveState: vi.fn(),
 }));
 
@@ -41,11 +42,13 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   fetchShared.mockResolvedValue([marketing, supplyChain]);
   fetchOrie.mockResolvedValue([logistics]);
+  vi.mocked(loadState).mockImplementation(async () => ({ seen: {} }));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   process.exitCode = 0;
 });
 
@@ -72,6 +75,40 @@ it("does not mark Kaitlyn's jobs seen when she has no delivery", async () => {
 
   expect(vi.mocked(saveState).mock.calls.map(([, path]) => path)).toEqual(["state/seen.json"]);
   expect(postToSlack).toHaveBeenCalledOnce();
+});
+
+it("keeps one official NVIDIA posting without re-alerting a previously seen community copy", async () => {
+  const old = {
+    ...job("125d150d-1186-4962-bfb2-f25ebc50328e", "NVIDIA", "Technical Marketing Engineer Intern"),
+    source: "simplify",
+    url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Technical-Marketing-Engineering-Intern--OpenShell-for-Robotics-on-Jetson---Summer-2027_JR2031938",
+  };
+  const current = {
+    ...job("893399358713", "NVIDIA", "Technical Marketing Engineering Intern, OpenShell for Robotics on Jetson - Summer 2027"),
+    source: "eightfold",
+    url: "https://jobs.nvidia.com/careers/job/893399358713-technical-marketing-engineering-intern-openshell-for-robotics-on-jetson-summer-2027-us-ca-santa-clara?domain=nvidia.com",
+  };
+  const firstSeen = "2026-12-22T19:57:57.101Z";
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-29"));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("")));
+  vi.mocked(loadState).mockResolvedValueOnce({
+    seen: { [`simplify:${old.id}`]: firstSeen, "fp:nvidia|technical marketing engineer intern": firstSeen },
+  });
+  fetchShared.mockResolvedValue([old, current]);
+  fetchOrie.mockResolvedValue([]);
+
+  try {
+    await import("./index.js");
+    await vi.waitFor(() => expect(saveState).toHaveBeenCalledTimes(2));
+    expect(postToSlack).not.toHaveBeenCalled();
+    expect(vi.mocked(saveSnapshot).mock.calls[0]?.[0].jobs).toEqual([
+      expect.objectContaining({ key: `eightfold:${current.id}`, firstSeen }),
+    ]);
+    expect(vi.mocked(saveState).mock.calls[0]?.[0].seen[`eightfold:${current.id}`]).toBe(firstSeen);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("still runs Kaitlyn's profile when Edward's post fails", async () => {

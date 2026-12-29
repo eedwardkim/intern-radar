@@ -82,7 +82,13 @@ async function scan(profile: Profile): Promise<void> {
     open.push(verdict.job);
   }
 
-  const descriptions = await filterPriorityJobsByDescription(dedupeMatchedJobs(open));
+  const previouslySeen = new Map<MatchedJob, string>();
+  const deduped = dedupeMatchedJobs(open, (kept, duplicate) => {
+    const seenAt = state.seen[key(duplicate.source, duplicate.id)] ?? state.seen[fingerprint(duplicate)];
+    const knownAt = previouslySeen.get(kept);
+    if (seenAt && (!knownAt || seenAt < knownAt)) previouslySeen.set(kept, seenAt);
+  });
+  const descriptions = await filterPriorityJobsByDescription(deduped);
   const currentJobs = descriptions.jobs;
   for (const { job, sentence } of descriptions.rejected) {
     console.log(
@@ -96,8 +102,10 @@ async function scan(profile: Profile): Promise<void> {
     const k = key(job.source, job.id);
     const fp = fingerprint(job);
     if (state.seen[k] || state.seen[fp]) continue;
-    state.seen[k] = now.toISOString();
-    state.seen[fp] = now.toISOString();
+    const seenAt = previouslySeen.get(job);
+    state.seen[k] = seenAt ?? now.toISOString();
+    state.seen[fp] = state.seen[k]!;
+    if (seenAt) continue;
 
     if (coldStart) {
       const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;

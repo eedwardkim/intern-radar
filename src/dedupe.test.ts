@@ -101,6 +101,19 @@ describe("dedupeMatchedJobs", () => {
     expect(dedupeMatchedJobs([first, second])).toEqual([first, second]);
   });
 
+  it("does not merge ambiguous NVIDIA title/location slugs with multiple requisitions", () => {
+    const list = {
+      ...job("simplify", "list", "Marketing Intern", "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Technical-Marketing-Intern---Summer-2027_JR2031938"),
+      company: "NVIDIA",
+    };
+    const direct = ["893399358713", "893399358714"].map((id) => ({
+      ...job("eightfold", id, "Technical Marketing Intern - Summer 2027", `https://jobs.nvidia.com/careers/job/${id}-technical-marketing-intern-summer-2027-us-ca-santa-clara?domain=nvidia.com`),
+      company: "NVIDIA",
+    }));
+
+    expect(dedupeMatchedJobs([list, ...direct])).toEqual([list, ...direct]);
+  });
+
   it("retains ID query parameters when comparing URLs", () => {
     const first = job("greenhouse", "a", "Old title", "https://example.com/jobs?gh_jid=123&utm_source=list");
     const second = job("ashby", "b", "New title", "https://example.com/jobs?gh_jid=456");
