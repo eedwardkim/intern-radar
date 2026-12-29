@@ -35,9 +35,9 @@ export const sources: Source[] = [
   tiktok(["marketing", "product", "growth", "strategy"]),
   eightfold("Netflix", "explore.jobs.netflix.net", "netflix.com"),
   eightfoldSitemap("Qualcomm", "careers.qualcomm.com", "qualcomm.com"),
+  eightfoldSitemap("NVIDIA", "jobs.nvidia.com", "nvidia.com"),
 
   // Workday (big tech + Fortune 500)
-  wd("NVIDIA", "nvidia.wd5.myworkdayjobs.com", "nvidia", "NVIDIAExternalCareerSite"),
   wd("Adobe", "adobe.wd5.myworkdayjobs.com", "adobe", "external_experienced"),
   wd("Verizon", "verizon.wd12.myworkdayjobs.com", "verizon", "verizon-careers"),
   wd("PwC", "pwc.wd3.myworkdayjobs.com", "pwc", "US_Entry_Level_Careers"),

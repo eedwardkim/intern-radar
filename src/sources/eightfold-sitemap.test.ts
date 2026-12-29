@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { sources } from "../companies.js";
 import { classify } from "../filter.js";
 import { eightfoldSitemap, parseJobPosting } from "./eightfold-sitemap.js";
 
@@ -39,6 +40,38 @@ it("reads internship job data from the official sitemap and skips non-internship
   }]);
   expect(fetch.mock.calls.map(([input]) => input)).toEqual([
     `${origin}/careers/sitemap.xml?domain=qualcomm.com`,
+    url,
+  ]);
+});
+
+it("uses NVIDIA's official sitemap and reads its Fall 2027 marketing posting", async () => {
+  const source = sources.find(({ company }) => company === "NVIDIA")!;
+  const origin = "https://jobs.nvidia.com";
+  const url = `${origin}/careers/job/893398457088-physical-ai-technical-marketing-engineering-intern-events-and-program-fall-2027-us-ca-santa-clara?domain=nvidia.com`;
+  const title = "Physical AI Technical Marketing Engineering Intern, Events and Program - Fall 2027";
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(`<urlset><url><loc>${url}</loc></url></urlset>`))
+    .mockResolvedValueOnce(new Response(`<script type="application/ld+json">${JSON.stringify({
+      "@type": "JobPosting",
+      title,
+      datePosted: "2026-12-28T00:00:00",
+      jobLocation: {
+        address: { addressLocality: "Santa Clara", addressRegion: "CA,US", addressCountry: { name: "US" } },
+      },
+    })}</script>`));
+  vi.stubGlobal("fetch", fetch);
+
+  await expect(source.fetch()).resolves.toEqual([{
+    id: "893398457088",
+    source: "eightfold",
+    company: "NVIDIA",
+    title,
+    url,
+    location: "Santa Clara, CA, United States",
+    postedAt: "2026-12-28T00:00:00.000Z",
+  }]);
+  expect(fetch.mock.calls.map(([input]) => input)).toEqual([
+    `${origin}/careers/sitemap.xml?domain=nvidia.com`,
     url,
   ]);
 });
