@@ -67,9 +67,9 @@ function distinctDirectJobIds(a: MatchedJob, b: MatchedJob): boolean {
 }
 
 function nvidiaPosting(job: MatchedJob): { slug: string; requisition: string } | undefined {
-  if (!URL.canParse(job.url)) return;
-  const url = new URL(job.url);
-  const path = url.pathname.toLowerCase().replace(/\/+$/, "");
+  if (normalizeCompany(job.company) !== "nvidia") return;
+  const url = new URL(normalizeJobUrl(job.url), "https://invalid.example");
+  const path = url.pathname.toLowerCase();
   if (url.hostname === "nvidia.wd5.myworkdayjobs.com") {
     const match = /^\/(?:en-us\/)?nvidiaexternalcareersite\/job\/([a-z0-9-]+)\/([a-z0-9-]+)_(jr\d+)$/.exec(path);
     if (match) return { slug: `${match[2]}-${match[1]}`.replace(/-+/g, "-"), requisition: match[3]! };
@@ -82,7 +82,7 @@ function nvidiaPosting(job: MatchedJob): { slug: string; requisition: string } |
 
 export function dedupeMatchedJobs(
   jobs: MatchedJob[],
-  onExactDuplicate?: (kept: MatchedJob, duplicate: MatchedJob) => void,
+  onDuplicate?: (kept: MatchedJob, duplicate: MatchedJob) => void,
 ): MatchedJob[] {
   const parents = jobs.map((_, index) => index);
   const selected = [...jobs];
@@ -105,9 +105,7 @@ export function dedupeMatchedJobs(
   };
 
   for (const [index, job] of jobs.entries()) {
-    const company = normalizeCompany(job.company);
-    const isNvidia = company === "nvidia";
-    const posting = isNvidia ? nvidiaPosting(job) : undefined;
+    const posting = nvidiaPosting(job);
     if (posting) {
       const requisitions = nvidiaRequisitionsBySlug.get(posting.slug) ?? new Map<string, number>();
       requisitions.set(posting.requisition, index);
@@ -115,51 +113,21 @@ export function dedupeMatchedJobs(
     }
 
     const identities = [`url:${normalizeJobUrl(job.url)}`];
-    const urlId = isNvidia ? posting?.requisition : longestUrlId(job.url);
-    if (urlId) identities.push(`jobid:${company}|${urlId}`);
+    const urlId = longestUrlId(job.url);
+    if (urlId) identities.push(`jobid:${normalizeCompany(job.company)}|${urlId}`);
     for (const identity of identities) {
       const previous = byIdentity.get(identity);
       if (previous !== undefined) merge(index, previous);
       byIdentity.set(identity, index);
     }
-  }
-
-  for (const requisitions of nvidiaRequisitionsBySlug.values()) {
-    if (requisitions.size !== 2) continue;
-    const workday = [...requisitions].find(([id]) => id.startsWith("jr"));
-    const eightfold = [...requisitions].find(([id]) => !id.startsWith("jr"));
-    if (
-      workday && eightfold &&
-      LIST_SOURCE_IDS.has(selected[root(workday[1])]!.source) &&
-      !LIST_SOURCE_IDS.has(selected[root(eightfold[1])]!.source)
-    ) merge(workday[1], eightfold[1]);
-  }
-
-  if (onExactDuplicate) {
-    for (const [index, job] of jobs.entries()) {
-      const kept = selected[root(index)]!;
-      if (kept !== job) onExactDuplicate(kept, job);
-    }
-  }
-
-  const mergeByTitle = (a: number, b: number): void => {
-    const aJob = selected[root(a)]!;
-    const bJob = selected[root(b)]!;
-    if (!LIST_SOURCE_IDS.has(aJob.source) && !LIST_SOURCE_IDS.has(bJob.source) && distinctDirectJobIds(aJob, bJob)) return;
-    merge(a, b);
-  };
-
-  for (const [index, job] of jobs.entries()) {
-    const company = normalizeCompany(job.company);
-    if (company === "nvidia") continue;
 
     const fp = fingerprint(job);
     const fingerprintMatches = byFingerprint.get(fp) ?? [];
     for (const previous of fingerprintMatches) {
       const other = jobs[previous]!;
       const listMatch = LIST_SOURCE_IDS.has(job.source) || LIST_SOURCE_IDS.has(other.source);
-      const sameCompany = company === normalizeCompany(other.company);
-      if (listMatch || (sameCompany && !distinctDirectJobIds(job, other))) mergeByTitle(index, previous);
+      const sameCompany = normalizeCompany(job.company) === normalizeCompany(other.company);
+      if (listMatch || (sameCompany && !distinctDirectJobIds(job, other))) merge(index, previous);
     }
     fingerprintMatches.push(index);
     byFingerprint.set(fp, fingerprintMatches);
@@ -167,11 +135,24 @@ export function dedupeMatchedJobs(
     const titleKey = companyTitleIdentity(job);
     const titleMatches = byCompanyTitle.get(titleKey) ?? [];
     for (const previous of titleMatches) {
-      if (LIST_SOURCE_IDS.has(job.source) || LIST_SOURCE_IDS.has(jobs[previous]!.source)) mergeByTitle(index, previous);
+      if (LIST_SOURCE_IDS.has(job.source) || LIST_SOURCE_IDS.has(jobs[previous]!.source)) merge(index, previous);
     }
     titleMatches.push(index);
     byCompanyTitle.set(titleKey, titleMatches);
   }
 
+  for (const requisitions of nvidiaRequisitionsBySlug.values()) {
+    if (requisitions.size !== 2) continue;
+    const workday = [...requisitions].find(([id]) => id.startsWith("jr"));
+    const eightfold = [...requisitions].find(([id]) => !id.startsWith("jr"));
+    if (workday && eightfold) merge(workday[1], eightfold[1]);
+  }
+
+  if (onDuplicate) {
+    for (const [index, job] of jobs.entries()) {
+      const kept = selected[root(index)]!;
+      if (kept !== job) onDuplicate(kept, job);
+    }
+  }
   return selected.filter((job, index) => root(index) === index);
 }

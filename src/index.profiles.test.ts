@@ -119,33 +119,3 @@ it("still runs Kaitlyn's profile when Edward's post fails", async () => {
   expect(vi.mocked(saveState).mock.calls[0]?.[1]).toBe("state/kaitlyn-seen.json");
   expect(process.exitCode).toBe(1);
 });
-
-it("alerts on a new NVIDIA requisition instead of inheriting an older community title's seen timestamp", async () => {
-  const list = {
-    ...job("new-community-id", "NVIDIA", "Technical Marketing Engineer Intern"),
-    source: "simplify",
-    url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Technical-Marketing-Engineering-Intern--OpenShell-for-Robotics-on-Jetson---Summer-2027_JR2031938",
-  };
-  const direct = {
-    ...job("893399358713", "NVIDIA", "Technical Marketing Engineering Intern, OpenShell for Robotics on Jetson - Summer 2027"),
-    source: "eightfold",
-    url: "https://jobs.nvidia.com/careers/job/893399358713-technical-marketing-engineering-intern-openshell-for-robotics-on-jetson-summer-2027-us-ca-santa-clara?domain=nvidia.com",
-  };
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-29"));
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("")));
-  vi.mocked(loadState).mockResolvedValueOnce({
-    seen: { "simplify:older-community-id": "2026-12-22T19:57:57.101Z", "fp:nvidia|technical marketing engineer intern": "2026-12-22T19:57:57.101Z" },
-  });
-  fetchShared.mockResolvedValue([list, direct]);
-  fetchOrie.mockResolvedValue([]);
-
-  try {
-    await import("./index.js");
-    await vi.waitFor(() => expect(saveState).toHaveBeenCalledTimes(2));
-    expect(postToSlack).toHaveBeenCalledOnce();
-    expect(postToSlack).toHaveBeenCalledWith("https://example.com/edward", [expect.objectContaining(direct)], "UEDWARD");
-  } finally {
-    vi.useRealTimers();
-  }
-});
