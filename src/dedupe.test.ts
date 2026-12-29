@@ -114,6 +114,28 @@ describe("dedupeMatchedJobs", () => {
     expect(dedupeMatchedJobs([list, ...direct])).toEqual([list, ...direct]);
   });
 
+  it("keeps both NVIDIA requisitions when a community title describes the wrong official posting", () => {
+    const first = {
+      ...job("eightfold", "893399358713", "Technical Marketing Intern - Summer 2027", "https://jobs.nvidia.com/careers/job/893399358713-technical-marketing-intern-summer-2027-us-ca-santa-clara?domain=nvidia.com"),
+      company: "NVIDIA",
+    };
+    const second = {
+      ...job("eightfold", "893399358714", "Global Marketing Intern - Summer 2027", "https://jobs.nvidia.com/careers/job/893399358714-global-marketing-intern-summer-2027-us-ca-santa-clara?domain=nvidia.com"),
+      company: "NVIDIA",
+    };
+    const list = {
+      ...job("simplify", "list", second.title, "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Technical-Marketing-Intern---Summer-2027_JR2031938"),
+      company: "NVIDIA",
+    };
+
+    expect(dedupeMatchedJobs([first, second, list])).toEqual([first, second]);
+  });
+
+  it("does not throw on malformed NVIDIA posting URLs", () => {
+    const malformed = { ...job("simplify", "bad", "Technical Marketing Intern", "https://[broken"), company: "NVIDIA" };
+    expect(dedupeMatchedJobs([malformed])).toEqual([malformed]);
+  });
+
   it("retains ID query parameters when comparing URLs", () => {
     const first = job("greenhouse", "a", "Old title", "https://example.com/jobs?gh_jid=123&utm_source=list");
     const second = job("ashby", "b", "New title", "https://example.com/jobs?gh_jid=456");

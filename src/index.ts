@@ -84,7 +84,7 @@ async function scan(profile: Profile): Promise<void> {
 
   const previouslySeen = new Map<MatchedJob, string>();
   const deduped = dedupeMatchedJobs(open, (kept, duplicate) => {
-    const seenAt = state.seen[key(duplicate.source, duplicate.id)] ?? state.seen[fingerprint(duplicate)];
+    const seenAt = state.seen[key(duplicate.source, duplicate.id)];
     const knownAt = previouslySeen.get(kept);
     if (seenAt && (!knownAt || seenAt < knownAt)) previouslySeen.set(kept, seenAt);
   });
