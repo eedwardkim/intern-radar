@@ -81,7 +81,7 @@ export const orieSources: Source[] = [
   // Transportation, logistics, supply chain tech, manufacturing
   wd("J.B. Hunt", "jbhunt.wd501.myworkdayjobs.com", "jbhunt", "Careers"),
   wd("FedEx", "fedex.wd1.myworkdayjobs.com", "fedex", "FXE-US_External_Career_Site"),
-  wd("Southwest Airlines", "southwest.wd1.myworkdayjobs.com", "swa", "external"),
+  wd("Southwest Airlines", "swa.wd1.myworkdayjobs.com", "swa", "external"),
   greenhouse("project44", "project44"),
   greenhouse("FourKites", "fourkites"),
   greenhouse("Flexe", "flexe"),
