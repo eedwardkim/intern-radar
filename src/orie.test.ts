@@ -9,6 +9,10 @@ function verdict(title: string, extra: Partial<RawJob> = {}) {
 }
 
 describe("classifyOrie", () => {
+  it("keeps excluding Fall 2027 from the ORIE feed", () => {
+    expect(verdict("Operations Research Intern - Fall 2027")).toEqual({ ok: false, why: "fall/winter term" });
+  });
+
   it.each([
     ["Operations Research Intern, Summer 2027", "operations research"],
     ["Network Optimization Intern", "operations research"],

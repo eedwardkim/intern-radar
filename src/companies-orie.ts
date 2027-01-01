@@ -46,7 +46,6 @@ export const orieSources: Source[] = [
     tiktok(["supply chain", "operations", "logistics"]),
 
     // Extra ORIE queries on Workday tenants
-    wd("NVIDIA", "nvidia.wd5.myworkdayjobs.com", "nvidia", "NVIDIAExternalCareerSite"),
     wd("Broadcom", "broadcom.wd1.myworkdayjobs.com", "broadcom", "External_Career"),
     wd("KLA", "kla.wd1.myworkdayjobs.com", "kla", "Search"),
     wd("Marvell", "marvell.wd1.myworkdayjobs.com", "marvell", "MarvellCareers"),

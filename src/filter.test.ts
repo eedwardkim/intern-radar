@@ -398,6 +398,29 @@ describe("classify", () => {
     expect(verdict("Marketing Intern", { description: "Summer 2027" }).ok).toBe(true);
   });
 
+  it("accepts NVIDIA's Fall 2027 technical marketing internship", () => {
+    const nvidia = verdict("Physical AI Technical Marketing Engineering Intern, Events and Program - Fall 2027", {
+      id: "JR2028152",
+      company: "NVIDIA",
+      source: "workday",
+      url: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Physical-AI-Technical-Marketing-Engineering-Intern--Events-and-Program---Fall-2027_JR2028152",
+      location: "US, CA, Santa Clara",
+    });
+    expect(nvidia).toMatchObject({ ok: true, job: { tier: "core", reason: "marketing", priority: true } });
+  });
+
+  it("allows explicit Fall 2027 for the full year without allowing other off-season terms", () => {
+    expect(classify(job("Product Management Intern - Autumn 2027"), { now: new Date("2027-08-01") }))
+      .toMatchObject({ ok: true, job: { tier: "adjacent", reason: "product management" } });
+    expect(classify(job("Marketing Intern", { description: "The internship starts in Fall 2027." }), {
+      now: new Date("2027-08-01"),
+    }).ok).toBe(true);
+    expect(classify(job("Marketing Intern - Fall 2027"), { now: new Date("2028-01-01") }).ok).toBe(false);
+    for (const term of ["Fall", "Fall 2028", "Winter 2027"]) {
+      expect(verdict(`Marketing Intern - ${term}`)).toEqual({ ok: false, why: "fall/winter term" });
+    }
+  });
+
   it("ignores prose mentions of 'fall' and years in descriptions", () => {
     expect(verdict("Marketing Intern", { description: "Responsibilities may fall under several teams. Founded in 2015." }).ok).toBe(true);
   });

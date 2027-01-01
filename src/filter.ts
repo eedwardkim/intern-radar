@@ -103,8 +103,9 @@ export type Verdict = { ok: true; job: MatchedJob } | { ok: false; why: string }
 
 export type RoleMatch = { tier: Tier; reason: string } | { reject: string } | undefined;
 
-/** The profile-specific half of filtering; internship, degree, season, and location rules are shared. */
+/** Profile-specific title matching and season exceptions. */
 export interface ProfileRules {
+  includeFall2027?: boolean;
   isBlockedEmployer(company: string): boolean;
   isVettedEmployer(company: string): boolean;
   isPriority(company: string, reason: string): boolean;
@@ -113,6 +114,7 @@ export interface ProfileRules {
 }
 
 const MARKETING_RULES: ProfileRules = {
+  includeFall2027: true,
   isBlockedEmployer,
   isVettedEmployer,
   isPriority,
@@ -140,7 +142,7 @@ export function classifyWith(rules: ProfileRules, job: RawJob, opts: FilterOptio
   if (LIST_SOURCE_IDS.has(job.source) && !rules.isVettedEmployer(job.company))
     return { ok: false, why: "unvetted employer (list source)" };
 
-  const seasonVerdict = checkSeason(title, job.description, opts.now);
+  const seasonVerdict = checkSeason(title, job.description, rules.includeFall2027, opts.now);
   if (seasonVerdict) return { ok: false, why: seasonVerdict };
 
   if (!opts.allowNonUS) {
@@ -202,18 +204,23 @@ const OFF_SEASON = new Set(["fall", "autumn", "winter"]);
  * Titles are trusted verbatim. Descriptions only count when they name an explicit term
  * ("Fall 2026", "summer of 2027"), since "fall" and bare years show up in prose constantly.
  */
-function checkSeason(title: string, description: string | undefined, now?: Date): string | undefined {
+function checkSeason(title: string, description: string | undefined, includeFall2027 = false, now = new Date()): string | undefined {
   const year = targetYear(now);
+  const isAllowedFall = (term: Term) =>
+    includeFall2027 && now.getUTCFullYear() <= 2027 && term.year === 2027 && /^(fall|autumn)$/.test(term.season);
+  const isOffSeason = (term: Term) => OFF_SEASON.has(term.season) && !isAllowedFall(term);
 
   const titleTerms = terms(title);
   const titleYears = [...title.matchAll(/\b(20\d{2})\b/g)].map((m) => Number(m[1]));
-  if (titleTerms.length > 0 && titleTerms.every((t) => OFF_SEASON.has(t.season))) return "fall/winter term";
-  if (titleYears.length > 0 && titleYears.every((y) => y < year)) return `stale cycle (${titleYears.join("/")})`;
+  if (titleTerms.length > 0 && titleTerms.every(isOffSeason)) return "fall/winter term";
+  if (titleYears.length > 0 && titleYears.every((y) => y < year) && !titleTerms.some(isAllowedFall))
+    return `stale cycle (${titleYears.join("/")})`;
   if (titleTerms.length > 0 || titleYears.length > 0) return undefined;
 
   const descTerms = terms(description ?? "").filter((t) => t.year !== undefined);
   if (descTerms.length === 0) return undefined;
-  if (descTerms.every((t) => OFF_SEASON.has(t.season))) return "fall/winter term (description)";
-  if (descTerms.every((t) => (t.year ?? year) < year)) return `stale cycle (${descTerms.map((t) => t.year).join("/")})`;
+  if (descTerms.every(isOffSeason)) return "fall/winter term (description)";
+  if (descTerms.every((t) => (t.year ?? year) < year && !isAllowedFall(t)))
+    return `stale cycle (${descTerms.map((t) => t.year).join("/")})`;
   return undefined;
 }
